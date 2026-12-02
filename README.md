@@ -12,7 +12,8 @@ A Hevy-style workout tracker that runs in your phone's browser and installs to t
 - **History**: every workout with duration, volume, sets and PRs. Edit, repeat, delete, or save as a routine.
 - **Progress**: workouts per week, weekly volume, a 12-month training calendar, week streak, sets per muscle group.
 - **Per-exercise charts and records**: estimated 1RM, heaviest weight, session volume, best set volume (or reps / hold time / distance for bodyweight, timed and cardio exercises).
-- **Backup**: export everything as JSON (restore later) or CSV (open in Excel or Google Sheets).
+- **Body**: height, goal weight, BMI, and a log of body weight, body fat % and 13 tape measurements (neck, shoulders, chest, waist, hips, left/right arms, forearms, thighs, calves). Each one gets its own chart and history; body weight also shows on the Progress tab.
+- **Backup**: export everything as JSON (restore later) or CSV (open in Excel or Google Sheets), for both workouts and body measurements.
 
 ## Where your data lives
 

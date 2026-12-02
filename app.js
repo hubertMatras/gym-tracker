@@ -57,13 +57,14 @@ function howTo(ex, open = true) {
 
 /* ---------- state ---------- */
 function defaultState() {
-  return { version: 1, exercises: SEED_EXERCISES.map(e => ({ ...e })), routines: [], workouts: [], active: null, settings: { rest: 90, lastBackup: null } };
+  return { version: 1, exercises: SEED_EXERCISES.map(e => ({ ...e })), routines: [], workouts: [], body: { height: '', goal: '', entries: [] }, active: null, settings: { rest: 90, lastBackup: null } };
 }
 function mergeSeed(s) {
   const ids = new Set(s.exercises.map(e => e.id));
   SEED_EXERCISES.forEach(e => { if (!ids.has(e.id)) s.exercises.push({ ...e }); });
   s.settings = Object.assign({ rest: 90, lastBackup: null }, s.settings);
   s.routines = s.routines || []; s.workouts = s.workouts || [];
+  s.body = Object.assign({ height: '', goal: '', entries: [] }, s.body);
   return s;
 }
 function load() {
@@ -153,6 +154,7 @@ const ICON = {
   workout: '<svg viewBox="0 0 24 24"><path d="M2.5 10v4M5.5 7v10M18.5 7v10M21.5 10v4M5.5 12h13"/></svg>',
   history: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
   progress: '<svg viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M8 15l4-4 3 3 5-6"/></svg>',
+  body: '<svg viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="2.2"/><path d="M5 9h14M12 9v6M8.5 21.5L12 15l3.5 6.5"/></svg>',
   exercises: '<svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle class="fill" cx="4.5" cy="6" r="1.3"/><circle class="fill" cx="4.5" cy="12" r="1.3"/><circle class="fill" cx="4.5" cy="18" r="1.3"/></svg>',
   gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
@@ -163,7 +165,7 @@ const ICON = {
 /* ---------- routing & rendering ---------- */
 function route() { const p = (location.hash || '#/workout').slice(2).split('/').map(decodeURIComponent); return [p[0] || 'workout', p[1] || null, p[2] || null]; }
 const go = h => { if (location.hash === h) render(); else location.hash = h; };
-const TAB_OF = { workout: 'workout', routine: 'workout', active: 'workout', history: 'history', w: 'history', progress: 'progress', exercises: 'exercises', ex: 'exercises', settings: 'settings' };
+const TAB_OF = { workout: 'workout', routine: 'workout', active: 'workout', history: 'history', w: 'history', progress: 'progress', exercises: 'exercises', ex: 'exercises', settings: 'settings', body: 'body', bm: 'body' };
 const V = {};
 let curBack = null, lastHash = null;
 
@@ -179,7 +181,7 @@ function render() {
     ? `<a class="banner" href="#/active"><span>${S.active.editing ? 'Editing a workout' : 'Workout in progress'}</span><span>${S.active.editing ? '' : `<span class="elapsed">${clock(Date.now() - S.active.start)}</span> · `}Resume ›</span></a>` : '';
   $('#app').innerHTML = banner + v.body;
   const tab = TAB_OF[r] || 'workout';
-  $('#tabs').innerHTML = [['workout', 'Workout'], ['history', 'History'], ['progress', 'Progress'], ['exercises', 'Exercises']]
+  $('#tabs').innerHTML = [['workout', 'Workout'], ['history', 'History'], ['progress', 'Progress'], ['body', 'Body'], ['exercises', 'Exercises']]
     .map(([k, l]) => `<a href="#/${k}" class="${tab === k ? 'on' : ''}">${ICON[k]}<span>${l}</span></a>`).join('');
   if (location.hash !== lastHash) { scrollTo(0, 0); lastHash = location.hash; }
   if (v.after) v.after();
@@ -404,6 +406,7 @@ V.progress = () => {
     body: `
     <div class="stats"><div><span>This week</span><b>${count(wk0)}</b></div><div><span>This month</span><b>${count(m0)}</b></div><div><span>This year</span><b>${count(y0)}</b></div></div>
     <div class="stats"><div><span>All workouts</span><b>${ws.length}</b></div><div><span>Week streak</span><b>${streak} 🔥</b></div><div><span>Total volume</span><b>${fmtN(ws.reduce((a, w) => a + wStats(w).vol, 0) / 1000)} t</b></div></div>
+    ${fieldSeries('weight').length ? `<div class="row between"><h2>Body weight</h2><a class="small" href="#/body">Body ›</a></div><div class="card">${lineChart(fieldSeries('weight'), 'kg', true)}</div>` : ''}
     <h2>Last 12 months</h2><div class="card">${heatmap(ws)}</div>
     <h2>Workouts per week</h2><div class="card">${barChart(wkCount, wkLabels, '')}</div>
     <h2>Volume per week (kg)</h2><div class="card">${barChart(wkVol, wkLabels, 'kg')}</div>
@@ -415,6 +418,96 @@ V.progress = () => {
       <div class="grow"><b>${esc(ex.name)}</b><div class="small muted">${plural(n, 'session')}${rec ? ` · ${rec.label}: ${fmtN(rec.value)} ${rec.unit}` : ''}</div></div><span class="muted">›</span></a>`; }).join('')}</div>`,
   };
 };
+
+/* ---------- Body: profile & measurements ---------- */
+const BODY_FIELDS = [
+  ['weight', 'Body weight', 'kg', 'General'], ['bodyFat', 'Body fat', '%', 'General'],
+  ['neck', 'Neck', 'cm', 'Upper body'], ['shoulders', 'Shoulders', 'cm', 'Upper body'], ['chest', 'Chest', 'cm', 'Upper body'],
+  ['waist', 'Waist', 'cm', 'Upper body'], ['hips', 'Hips', 'cm', 'Upper body'],
+  ['armL', 'Left arm (biceps)', 'cm', 'Arms'], ['armR', 'Right arm (biceps)', 'cm', 'Arms'],
+  ['forearmL', 'Left forearm', 'cm', 'Arms'], ['forearmR', 'Right forearm', 'cm', 'Arms'],
+  ['thighL', 'Left thigh', 'cm', 'Legs'], ['thighR', 'Right thigh', 'cm', 'Legs'],
+  ['calfL', 'Left calf', 'cm', 'Legs'], ['calfR', 'Right calf', 'cm', 'Legs'],
+];
+const BF = Object.fromEntries(BODY_FIELDS.map(f => [f[0], f]));
+const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const dateTs = s => new Date(s + 'T12:00:00').getTime();
+const bodyEntries = () => [...S.body.entries].sort((a, b) => b.date.localeCompare(a.date)); // newest first
+const fieldSeries = k => bodyEntries().filter(e => e[k] != null && e[k] !== '').reverse().map(e => ({ x: dateTs(e.date), y: num(e[k]) }));
+const signed = (n, u) => `${n > 0 ? '+' : n < 0 ? '−' : '±'}${fmtN(Math.abs(n))} ${u}`;
+
+V.body = () => {
+  const b = S.body, w = fieldSeries('weight'), lw = w.length ? w[w.length - 1].y : null, h = num(b.height);
+  const bmi = lw && h ? lw / ((h / 100) ** 2) : null, goal = num(b.goal);
+  const rows = BODY_FIELDS.map(([k, label, u]) => {
+    const s = fieldSeries(k); if (!s.length) return '';
+    const last = s[s.length - 1], prev = s[s.length - 2];
+    return `<a class="list-item" href="#/bm/${k}"><div class="grow"><b>${label}</b><div class="small muted">${fmtDate(last.x)}${prev ? ` · ${signed(last.y - prev.y, u)} vs previous` : ''}</div></div><b>${fmtN(last.y)} ${u}</b><span class="muted">›</span></a>`;
+  }).join('');
+  const es = bodyEntries();
+  return {
+    title: 'Body',
+    body: `
+    <div class="stats">
+      <div data-act="bodyProfile"><span>Height</span><b>${h ? fmtN(h) + ' cm' : '–'}</b></div>
+      <div><span>Weight</span><b>${lw != null ? fmtN(lw) + ' kg' : '–'}</b></div>
+      <div><span>BMI</span><b>${bmi ? bmi.toFixed(1) : '–'}</b></div>
+    </div>
+    ${goal && lw != null ? `<div class="card small"><b>Goal weight: ${fmtN(goal)} kg</b> · ${Math.abs(lw - goal) < 0.05 ? 'reached 🎯' : `${fmtN(Math.abs(lw - goal))} kg to ${lw > goal ? 'lose' : 'gain'}`}</div>` : ''}
+    <button class="btn primary block" data-act="bodyLog">+ Log measurements</button>
+    <button class="btn block mt" data-act="bodyProfile">Edit height &amp; goal weight</button>
+    ${w.length ? `<h2>Body weight</h2><div class="card">${lineChart(w, 'kg', true)}</div>` : ''}
+    <h2>Latest measurements</h2>
+    ${rows ? `<div class="card">${rows}</div>` : '<p class="empty">Nothing logged yet. Tap "Log measurements" and fill in whatever you measured: weight only is fine.</p>'}
+    ${es.length ? `<h2>Log history</h2>${es.map(e => {
+      const parts = BODY_FIELDS.filter(([k]) => e[k] != null).map(([k, l, u]) => `${l} ${fmtN(e[k])} ${u}`);
+      return `<div class="card link" data-act="bodyEdit" data-id="${e.id}"><div class="row between"><b>${fmtDate(dateTs(e.date))}</b><span class="small muted">Edit</span></div>
+        <div class="small muted">${esc(parts.slice(0, 3).join(' · '))}${parts.length > 3 ? ` · +${parts.length - 3} more` : ''}</div>${e.notes ? `<div class="small mt">${esc(e.notes)}</div>` : ''}</div>`;
+    }).join('')}` : ''}
+    <details class="card small mt"><summary>How to measure consistently</summary><ul class="steps">
+      <li>Same time each time: morning, after the toilet, before food or drink.</li>
+      <li>Weigh weekly (or daily and look at the trend). Measure body parts every 2 to 4 weeks.</li>
+      <li>Tape flat on the skin, snug but not compressing. Relaxed muscles unless you always flex.</li>
+      <li>Chest: at nipple line. Waist: at the navel. Hips: widest point of the glutes. Arms, thighs, calves: widest point.</li>
+      <li>BMI ignores muscle, so it reads high for lifters. Use waist and weight trends instead.</li></ul></details>`,
+  };
+};
+
+V.bm = k => {
+  const f = BF[k]; if (!f) return { title: 'Body', back: '#/body', body: '<p class="empty">Not found.</p>' };
+  const [, label, u] = f, s = fieldSeries(k);
+  if (!s.length) return { title: label, back: '#/body', body: '<p class="empty">Nothing logged yet.</p>' };
+  const ys = s.map(p => p.y), first = s[0], last = s[s.length - 1];
+  return {
+    title: label, back: '#/body',
+    body: `
+    <div class="stats"><div><span>Latest</span><b>${fmtN(last.y)} ${u}</b></div><div><span>Change</span><b>${signed(last.y - first.y, u)}</b></div><div><span>Entries</span><b>${s.length}</b></div></div>
+    <div class="stats"><div><span>Start</span><b>${fmtN(first.y)} ${u}</b></div><div><span>Lowest</span><b>${fmtN(Math.min(...ys))} ${u}</b></div><div><span>Highest</span><b>${fmtN(Math.max(...ys))} ${u}</b></div></div>
+    <div class="card">${lineChart(s, u, true)}</div>
+    <h2>History</h2><div class="card">${s.slice().reverse().map((p, i, arr) => `<div class="wset"><span class="grow">${fmtDate(p.x)}</span><b>${fmtN(p.y)} ${u}</b><span class="small muted" style="width:76px;text-align:right">${arr[i + 1] ? signed(p.y - arr[i + 1].y, u) : ''}</span></div>`).join('')}</div>`,
+  };
+};
+
+function bodyForm(entry) {
+  const last = {}; BODY_FIELDS.forEach(([k]) => { const s = fieldSeries(k); if (s.length) last[k] = s[s.length - 1].y; });
+  let group = '', fields = '';
+  for (const [k, l, u, g] of BODY_FIELDS) {
+    if (g !== group) { fields += `${group ? '</div>' : ''}<h2>${g}</h2><div class="bgrid">`; group = g; }
+    fields += `<label>${l} (${u})<input inputmode="decimal" data-b="${k}" value="${entry && entry[k] != null ? entry[k] : ''}" placeholder="${last[k] != null ? fmtN(last[k]) : ''}"></label>`;
+  }
+  openSheet(`<div class="sheet-head"><button class="btn small" data-act="closeSheet">Cancel</button><b>${entry ? 'Edit entry' : 'Log measurements'}</b>
+      <button class="btn small primary" data-act="bodySave" data-id="${entry ? entry.id : ''}">Save</button></div>
+    <label>Date<input type="date" id="b-date" value="${entry ? entry.date : todayStr()}" max="${todayStr()}"></label>
+    <p class="small muted" style="margin:0">Fill in only what you measured. Grey numbers are your last values.</p>
+    ${fields}</div>
+    <label class="mt">Notes<input id="b-notes" value="${esc(entry && entry.notes || '')}" placeholder="e.g. morning, before breakfast"></label>
+    ${entry ? `<button class="btn danger block" data-act="bodyDel" data-id="${entry.id}">Delete entry</button>` : ''}`, 'tall');
+}
+function bodyCsv() {
+  const rows = [['date', ...BODY_FIELDS.map(([k, l, u]) => `${l} (${u})`), 'notes']];
+  bodyEntries().reverse().forEach(e => rows.push([e.date, ...BODY_FIELDS.map(([k]) => e[k] ?? ''), e.notes || '']));
+  return rows.map(r => r.map(v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(',')).join('\n');
+}
 
 /* ---------- Exercises ---------- */
 const EXF = { q: '', m: 'All' };
@@ -489,7 +582,7 @@ V.settings = () => {
       <select data-field="rest">${[0, 30, 45, 60, 90, 120, 150, 180, 240, 300].map(s => `<option value="${s}" ${+S.settings.rest === s ? 'selected' : ''}>${s ? clock(s * 1000) + ' min' : 'Off'}</option>`).join('')}</select></label></div>
     <h2>Your data</h2>
     <div class="card small">
-      <div>${plural(S.workouts.length, 'workout')} · ${plural(sets, 'set')} · ${plural(S.routines.length, 'routine')} · ${plural(S.exercises.length, 'exercise')}</div>
+      <div>${plural(S.workouts.length, 'workout')} · ${plural(sets, 'set')} · ${plural(S.routines.length, 'routine')} · ${plural(S.exercises.length, 'exercise')} · ${S.body.entries.length} body ${S.body.entries.length === 1 ? 'entry' : 'entries'}</div>
       <div class="muted mt">Stored on this device only (${fmtN(bytes / 1024)} KB). Last backup: <b>${S.settings.lastBackup ? fmtDate(S.settings.lastBackup) : 'never'}</b>.
       Export a backup at least monthly and keep it in iCloud Drive or Google Drive. Clearing browser data or deleting the home-screen app wipes everything.</div>
       <div class="muted mt" id="persist"></div>
@@ -497,6 +590,7 @@ V.settings = () => {
     <button class="btn primary block" data-act="exportJson">Export backup (JSON)</button>
     <button class="btn block mt" data-act="importJson">Restore from backup</button>
     <button class="btn block mt" data-act="exportCsv">Export all sets (CSV for Excel / Sheets)</button>
+    <button class="btn block mt" data-act="exportBodyCsv">Export body measurements (CSV)</button>
     <h2>Danger zone</h2>
     <button class="btn danger block" data-act="reset">Delete all data</button>
     <p class="small muted" style="text-align:center;margin-top:24px">IronLog v${APP_VERSION}</p>`,
@@ -513,7 +607,7 @@ function niceTicks(a, b, n) {
   const raw = (b - a) / n || 1, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw);
   const out = []; for (let v = Math.ceil(a / step) * step; v <= b + 1e-9; v += step) out.push(+v.toFixed(6)); return out;
 }
-function lineChart(pts, unit) {
+function lineChart(pts, unit, neutral) {
   if (!pts.length) return '<p class="empty small">Log this exercise to see your progress chart.</p>';
   const W = 340, H = 180, L = 38, R = 12, T = 12, B = 24;
   let x0 = pts[0].x, x1 = pts[pts.length - 1].x; if (x0 === x1) { x0 -= 864e5; x1 += 864e5; }
@@ -524,7 +618,7 @@ function lineChart(pts, unit) {
   const d = pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join('');
   const area = `${d}L${X(pts[pts.length - 1].x).toFixed(1)},${H - B}L${X(pts[0].x).toFixed(1)},${H - B}Z`;
   const last = pts[pts.length - 1], first = pts[0], diff = last.y - first.y;
-  return `<div class="row between small" style="margin-bottom:6px"><span>Latest <b>${fmtN(last.y)} ${unit}</b></span>${pts.length > 1 ? `<span class="${diff >= 0 ? '' : 'muted'}" style="color:${diff >= 0 ? 'var(--ok)' : 'var(--danger)'}">${diff >= 0 ? '+' : ''}${fmtN(diff)} ${unit} since ${fmtShort(first.x)}</span>` : ''}</div>
+  return `<div class="row between small" style="margin-bottom:6px"><span>Latest <b>${fmtN(last.y)} ${unit}</b></span>${pts.length > 1 ? `<span class="${diff >= 0 ? '' : 'muted'}" style="color:${neutral ? 'var(--text)' : diff >= 0 ? 'var(--ok)' : 'var(--danger)'}">${diff >= 0 ? '+' : ''}${fmtN(diff)} ${unit} since ${fmtShort(first.x)}</span>` : ''}</div>
   <svg class="chart" viewBox="0 0 ${W} ${H}">
     ${ticks.map(t => `<line class="grid" x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}"/><text x="${L - 6}" y="${Y(t) + 3}" text-anchor="end">${fmtN(t)}</text>`).join('')}
     ${pts.length > 1 ? `<path class="area" d="${area}"/><path class="ln" d="${d}"/>` : ''}
@@ -768,6 +862,35 @@ const ACT = {
   exportJson: () => { S.settings.lastBackup = Date.now(); save(true); download(`ironlog-backup-${stamp()}.json`, JSON.stringify({ ...S, active: null, exportedAt: new Date().toISOString(), appVersion: APP_VERSION }, null, 1), 'application/json'); render(); },
   importJson: () => $('#importFile').click(),
   exportCsv: () => download(`ironlog-sets-${stamp()}.csv`, csv(), 'text/csv'),
+  exportBodyCsv: () => download(`ironlog-body-${stamp()}.csv`, bodyCsv(), 'text/csv'),
+
+  bodyLog: () => bodyForm(null),
+  bodyEdit: t => bodyForm(S.body.entries.find(e => e.id === t.dataset.id)),
+  bodySave: t => {
+    const date = $('#b-date').value || todayStr(), e = { id: t.dataset.id || uid(), date, notes: $('#b-notes').value.trim() };
+    let any = false, bad = '';
+    document.querySelectorAll('[data-b]').forEach(i => {
+      const v = i.value.trim(); if (v === '') return;
+      const n = num(v), [, l, u] = BF[i.dataset.b];
+      if (!(n > 0) || (u === '%' && n >= 70) || (u === 'kg' && n > 400) || (u === 'cm' && n > 250)) { bad = bad || l; return; }
+      e[i.dataset.b] = r1(n); any = true;
+    });
+    if (bad) return toast(`Check the value for ${bad}`);
+    if (!any) return toast('Enter at least one measurement');
+    const k = S.body.entries.findIndex(x => x.id === e.id);
+    if (k >= 0) S.body.entries[k] = e; else S.body.entries.push(e);
+    save(true); closeSheet(); render(); toast('Measurements saved');
+  },
+  bodyDel: t => { if (!confirm('Delete this entry?')) return; S.body.entries = S.body.entries.filter(e => e.id !== t.dataset.id); save(true); closeSheet(); render(); },
+  bodyProfile: () => openSheet(`<h3>Profile</h3>
+    <label>Height (cm)<input id="p-height" inputmode="decimal" value="${esc(S.body.height)}" placeholder="e.g. 182"></label>
+    <label>Goal body weight (kg, optional)<input id="p-goal" inputmode="decimal" value="${esc(S.body.goal)}" placeholder="e.g. 85"></label>
+    <div class="btns"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" data-act="bodyProfileSave">Save</button></div>`),
+  bodyProfileSave: () => {
+    const h = num($('#p-height').value), g = num($('#p-goal').value);
+    if ($('#p-height').value && !(h > 100 && h < 250)) return toast('Height should be in cm, e.g. 182');
+    S.body.height = h ? String(r1(h)) : ''; S.body.goal = g ? String(r1(g)) : ''; save(true); closeSheet(); render();
+  },
   reset: () => {
     if (!confirm('Delete ALL workouts, routines and custom exercises from this device?')) return;
     if (prompt('This cannot be undone. Type DELETE to confirm.') !== 'DELETE') return;

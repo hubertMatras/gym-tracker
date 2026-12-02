@@ -202,3 +202,8 @@ details summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 .steps { padding-left: 20px; margin: 8px 0 0; font-size: 15px; }
 .steps li { margin-bottom: 8px; }
 @media (prefers-reduced-motion: reduce) { .demo .end { animation-duration: 5s; } }
+
+/* Body measurements form */
+.bgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+.bgrid label { margin-bottom: 10px; }
+.stats div[data-act] { cursor: pointer; }
