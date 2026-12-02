@@ -502,8 +502,8 @@ V.body = () => {
     body: `
     <div class="stats">
       <div data-act="bodyProfile"><span>Height</span><b>${h ? fmtN(h) + ' cm' : '–'}</b></div>
-      <div><span>Weight</span><b>${lw != null ? fmtN(lw) + ' kg' : '–'}</b></div>
-      <div><span>BMI</span><b>${bmi ? bmi.toFixed(1) : '–'}</b></div>
+      <div data-act="quickWeight"><span>Weight</span><b>${lw != null ? fmtN(lw) + ' kg' : '–'}</b></div>
+      <div data-act="bodyProfile"><span>BMI</span><b>${bmi ? bmi.toFixed(1) : '–'}</b></div>
     </div>
     ${goal && lw != null ? `<div class="card small"><b>Goal weight: ${fmtN(goal)} kg</b> · ${Math.abs(lw - goal) < 0.05 ? 'reached 🎯' : `${fmtN(Math.abs(lw - goal))} kg to ${lw > goal ? 'lose' : 'gain'}`}</div>` : ''}
     <button class="btn primary block" data-act="bodyLog">+ Log measurements</button>
@@ -553,7 +553,8 @@ function bodyForm(entry) {
     <p class="small muted" style="margin:0">Fill in only what you measured. Grey numbers are your last values.</p>
     ${fields}</div>
     <label class="mt">Notes<input id="b-notes" value="${esc(entry && entry.notes || '')}" placeholder="e.g. morning, before breakfast"></label>
-    ${entry ? `<button class="btn danger block" data-act="bodyDel" data-id="${entry.id}">Delete entry</button>` : ''}`, 'tall');
+    <button class="btn primary block lg" data-act="bodySave" data-id="${entry ? entry.id : ''}">Save measurements</button>
+    ${entry ? `<button class="btn danger block mt" data-act="bodyDel" data-id="${entry.id}">Delete entry</button>` : ''}`, 'tall');
 }
 function bodyCsv() {
   const rows = [['date', ...BODY_FIELDS.map(([k, l, u]) => `${l} (${u})`), 'notes']];
@@ -975,6 +976,22 @@ const ACT = {
     save(true); closeSheet(); render(); toast('Measurements saved');
   },
   bodyDel: async t => { if (!(await ask('Delete this entry?', 'This cannot be undone.', 'Delete', true))) return; S.body.entries = S.body.entries.filter(e => e.id !== t.dataset.id); save(true); closeSheet(); render(); },
+  quickWeight: () => {
+    const s = fieldSeries('weight'), last = s.length ? s[s.length - 1].y : null;
+    openSheet(`<h3>Log body weight</h3>
+      <label>Date<input type="date" id="qw-date" value="${todayStr()}" max="${todayStr()}"></label>
+      <label>Body weight (kg)<input id="qw-kg" inputmode="decimal" placeholder="${last != null ? fmtN(last) : 'e.g. 84.5'}" autocomplete="off"></label>
+      <div class="btns"><button class="btn" data-act="closeSheet">Cancel</button><button class="btn primary" data-act="quickWeightSave">Save</button></div>`);
+    setTimeout(() => { const i = $('#qw-kg'); if (i) i.focus(); }, 80);
+  },
+  quickWeightSave: () => {
+    const date = $('#qw-date').value || todayStr(), kg = num($('#qw-kg').value);
+    if (!(kg > 20 && kg < 400)) return toast('Enter your weight in kg, e.g. 84.5');
+    // Add to an existing entry for that day if there is one, otherwise create a new entry
+    const same = S.body.entries.find(e => e.date === date);
+    if (same) same.weight = r1(kg); else S.body.entries.push({ id: uid(), date, notes: '', weight: r1(kg) });
+    save(true); closeSheet(); render(); toast('Weight saved');
+  },
   bodyProfile: () => openSheet(`<h3>Profile</h3>
     <label>Height (cm)<input id="p-height" inputmode="decimal" value="${esc(S.body.height)}" placeholder="e.g. 182"></label>
     <label>Goal body weight (kg, optional)<input id="p-goal" inputmode="decimal" value="${esc(S.body.goal)}" placeholder="e.g. 85"></label>
