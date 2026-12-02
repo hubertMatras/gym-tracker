@@ -1,0 +1,4 @@
+.DS_Store
+*.log
+ironlog-backup-*.json
+ironlog-sets-*.csv
