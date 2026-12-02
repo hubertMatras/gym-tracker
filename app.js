@@ -173,12 +173,13 @@ function render() {
   const [r, id, extra] = route();
   const v = (V[r] || V.workout)(id, extra);
   curBack = v.back || null;
-  $('#top').innerHTML =
-    (v.back ? `<button class="icon" data-act="back" aria-label="Back">${ICON.back}</button>` : '<span class="sp"></span>') +
-    `<h1>${esc(v.title)}</h1>` +
-    `<div class="right">${v.right || (v.back ? '<span class="sp"></span>' : `<a class="icon" href="#/settings" aria-label="Settings">${ICON.gear}</a>`)}</div>`;
+  const top = $('#top');
+  top.className = v.back ? '' : 'root';
+  top.innerHTML = v.back
+    ? `<button class="icon" data-act="back" aria-label="Back">${ICON.back}</button><h1>${esc(v.title)}</h1><div class="right">${v.right || '<span class="sp"></span>'}</div>`
+    : `<h1>${esc(v.title)}</h1><div class="right">${v.right || ''}${r === 'settings' ? '' : `<a class="icon" href="#/settings" aria-label="Settings">${ICON.gear}</a>`}</div>`;
   const banner = S.active && r !== 'active'
-    ? `<a class="banner" href="#/active"><span>${S.active.editing ? 'Editing a workout' : 'Workout in progress'}</span><span>${S.active.editing ? '' : `<span class="elapsed">${clock(Date.now() - S.active.start)}</span> · `}Resume ›</span></a>` : '';
+    ? `<a class="banner" href="#/active"><span class="pulse"></span><div class="grow"><b>${S.active.editing ? 'Editing a workout' : 'Workout in progress'}</b><div class="small">${esc(S.active.name)}</div></div>${S.active.editing ? '' : `<b class="elapsed num">${clock(Date.now() - S.active.start)}</b>`}<span style="font-size:22px">›</span></a>` : '';
   $('#app').innerHTML = banner + v.body;
   const tab = TAB_OF[r] || 'workout';
   $('#tabs').innerHTML = [['workout', 'Workout'], ['history', 'History'], ['progress', 'Progress'], ['body', 'Body'], ['exercises', 'Exercises']]
@@ -190,24 +191,67 @@ function render() {
 addEventListener('hashchange', () => { closeSheet(); render(); });
 
 /* ---------- Workout tab ---------- */
+function weekStreak() {
+  const weeks = new Set(S.workouts.map(w => weekStart(w.start))), wk0 = weekStart(Date.now());
+  let n = 0, cur = weeks.has(wk0) ? wk0 : weekStart(wk0 - 864e5);
+  while (weeks.has(cur)) { n++; cur = weekStart(cur - 864e5); }
+  return n;
+}
+function relDay(ts, lower) {
+  const d0 = new Date(); d0.setHours(0, 0, 0, 0); const d = new Date(ts); d.setHours(0, 0, 0, 0);
+  const n = Math.round((d0 - d) / 864e5);
+  const s = n === 0 ? 'Today' : n === 1 ? 'Yesterday' : n < 7 ? `${n} days ago` : fmtShort(ts);
+  return lower && n < 7 ? s.toLowerCase() : s;
+}
+function ring(done, goal) {
+  const r = 34, c = 2 * Math.PI * r, p = Math.min(1, goal ? done / goal : 0);
+  return `<svg class="ring ${done >= goal ? 'done' : ''}" viewBox="0 0 84 84"><circle cx="42" cy="42" r="${r}" class="track"/>
+    <circle cx="42" cy="42" r="${r}" class="val" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - p)).toFixed(1)}"/>
+    <text x="42" y="44" text-anchor="middle" class="big">${done}</text><text x="42" y="59" text-anchor="middle" class="sm">of ${goal}</text></svg>`;
+}
+function thumbStrip(ids) {
+  const u = [...new Set(ids)];
+  return u.length ? `<div class="strip">${u.slice(0, 6).map(id => thumb(id, getEx(id).name)).join('')}${u.length > 6 ? `<div class="avatar more">+${u.length - 6}</div>` : ''}</div>` : '';
+}
+const MINI = {
+  time: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  weight: '<svg viewBox="0 0 24 24"><path d="M2.5 10v4M5.5 7v10M18.5 7v10M21.5 10v4M5.5 12h13"/></svg>',
+  sets: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+};
+
 V.workout = () => {
   const due = S.workouts.length >= 3 && (!S.settings.lastBackup || Date.now() - S.settings.lastBackup > 30 * 864e5);
+  const goal = S.settings.weeklyGoal || 3, week = S.workouts.filter(w => w.start >= weekStart(Date.now())).length;
+  const streak = weekStreak(), last = byNewest()[0], h = new Date().getHours();
+  const greet = h < 5 ? 'Late session?' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+  const lastOf = name => S.workouts.filter(w => w.name === name).sort((a, b) => b.start - a.start)[0];
   return {
     title: 'Workout',
     body: `
-    ${due ? `<a class="card warn link" href="#/settings"><b>Backup reminder</b><div class="small muted">Your data lives only on this phone. Last backup: ${S.settings.lastBackup ? fmtDate(S.settings.lastBackup) : 'never'}. Tap to export one.</div></a>` : ''}
-    <h2>Quick start</h2>
-    <button class="btn primary block" data-act="startEmpty">+ Start empty workout</button>
-    <div class="row between"><h2>Routines</h2><button class="btn small ghost" data-act="newRoutine">+ New routine</button></div>
-    ${S.routines.length ? S.routines.map(r => `
+    ${due ? `<a class="card warn link" href="#/settings"><b>Back up your data</b><div class="small muted">It lives only on this phone. Last backup: ${S.settings.lastBackup ? fmtDate(S.settings.lastBackup) : 'never'}. Tap to export.</div></a>` : ''}
+    <div class="hero">
+      <div class="row">
+        <button class="ring-btn" data-act="goalSheet" aria-label="Weekly goal">${ring(week, goal)}</button>
+        <div class="grow">
+          <div class="eyebrow">${greet}</div>
+          <div class="hero-title">${week >= goal ? 'Weekly goal hit 💪' : week ? `${goal - week} more this week` : `Let's get ${goal} in this week`}</div>
+          <div class="small muted">${streak ? `🔥 ${plural(streak, 'week')} streak` : 'Train this week to start a streak'}${last ? `<br>Last: ${esc(last.name)} · ${relDay(last.start, true)}` : ''}</div>
+        </div>
+      </div>
+      <button class="btn primary block lg mt" data-act="startEmpty">Start empty workout</button>
+    </div>
+    <div class="section-head"><h2>Routines</h2><button class="btn small soft" data-act="newRoutine">+ New</button></div>
+    ${S.routines.length ? S.routines.map(r => { const l = lastOf(r.name); return `
       <div class="card">
         <a class="row between" href="#/routine/${r.id}" style="color:inherit">
-          <div class="grow"><b>${esc(r.name)}</b><div class="small muted">${esc(r.exercises.map(x => getEx(x.exerciseId).name).join(', ') || 'No exercises yet')}</div></div>
-          <span class="muted">›</span>
+          <div class="grow"><div class="card-title">${esc(r.name)}</div>
+            <div class="small muted">${plural(r.exercises.length, 'exercise')} · ${l ? 'last done ' + relDay(l.start, true) : 'not done yet'}</div></div>
+          <span class="chev">›</span>
         </a>
-        <button class="btn primary block mt" data-act="startRoutine" data-id="${r.id}">Start routine</button>
-      </div>`).join('')
-      : '<p class="empty">No routines yet. Create one per training day (e.g. Push, Pull, Legs) so starting a session takes one tap.</p>'}`,
+        ${thumbStrip(r.exercises.map(x => x.exerciseId))}
+        <button class="btn primary block mt" data-act="startRoutine" data-id="${r.id}">Start ${esc(r.name)}</button>
+      </div>`; }).join('')
+      : `<div class="empty-state"><div class="big">📋</div><b>No routines yet</b>Create one per training day (e.g. Push, Pull, Legs) so starting a session takes one tap.<br><button class="btn primary mt" data-act="newRoutine">Create a routine</button></div>`}`,
   };
 };
 
@@ -254,14 +298,15 @@ V.active = () => {
     right: `<button class="btn small ${a.editing ? 'primary' : 'ok'}" data-act="finish">${a.editing ? 'Save' : 'Finish'}</button>`,
     body: `
     <input class="title-input" data-field="aw-name" value="${esc(a.name)}" placeholder="Workout name">
-    <div class="stats">
+    <div class="aw-bar">
       <div><span>Duration</span><b class="${a.editing ? '' : 'elapsed'}">${a.editing ? fmtDur(a.end - a.start) : clock(Date.now() - a.start)}</b></div>
       <div><span>Volume</span><b id="aw-vol">${fmtN(st.vol)} kg</b></div>
-      <div><span>Sets</span><b id="aw-sets">${st.sets}</b></div>
+      <div><span>Sets done</span><b id="aw-sets">${setProgress(a).text}</b></div>
+      <div class="aw-prog"><i id="aw-prog" style="width:${setProgress(a).pct}%"></i></div>
     </div>
-    ${a.exercises.length ? '' : '<p class="empty">Add your first exercise to get started.</p>'}
+    ${a.exercises.length ? '' : '<div class="empty-state"><div class="big">🏋️</div><b>Empty workout</b>Add your first exercise to get started.</div><div class="mt"></div>'}
     ${a.exercises.map((x, i) => exBlock(x, i, a)).join('')}
-    <button class="btn primary block" data-act="addEx" data-ctx="active">+ Add exercise</button>
+    <button class="btn soft block lg" data-act="addEx" data-ctx="active">+ Add exercise</button>
     <h2>Notes</h2>
     <textarea data-field="aw-notes" placeholder="How did it feel? Sleep, energy, niggles...">${esc(a.notes)}</textarea>
     <button class="btn danger block mt" data-act="discard">${a.editing ? 'Cancel edits' : 'Discard workout'}</button>`,
@@ -272,14 +317,14 @@ V.active = () => {
 function exBlock(x, i, a) {
   const ex = getEx(x.exerciseId), T = TYPES[ex.type] || TYPES.weight, prev = prevSets(ex.id, a.id), labels = setLabels(x.sets);
   return `
-  <div class="card">
-    <div class="row between"><button class="ex-head" data-act="howTo" data-id="${ex.id}">${thumb(ex.id, ex.name)}<span class="ex-title">${esc(ex.name)}</span></button>
+  <div class="card ex-card">
+    <div class="row between"><button class="ex-head" data-act="howTo" data-id="${ex.id}">${thumb(ex.id, ex.name)}<span class="grow"><span class="ex-title">${esc(ex.name)}</span><span class="ex-sub">${esc(ex.muscle)} · ${esc(ex.equipment)} · tap for how-to</span></span></button>
       <button class="icon" data-act="exMenu" data-ctx="active" data-i="${i}" aria-label="Exercise options">${ICON.more}</button></div>
     <input class="note" data-field="ex-note" data-i="${i}" value="${esc(x.notes)}" placeholder="Add notes here...">
     <div class="sets">
       <div class="sh"><span>Set</span><span>Previous</span><span>${T.a}</span><span>${T.b}</span><span>${ICON.check}</span></div>
       ${x.sets.map((s, j) => { const p = prev[j]; return `
-      <div class="sr ${s.done ? 'done' : ''}">
+      <div class="sr ${s.done ? 'done' : ''} ${s.done && justTicked === `${i}-${j}` ? 'just' : ''}">
         <button class="setno t-${s.type}" data-act="setMenu" data-i="${i}" data-j="${j}">${labels[j]}</button>
         <button class="prev" data-act="usePrev" data-i="${i}" data-j="${j}">${p ? esc(setText(p, ex.type)) : '–'}</button>
         <input inputmode="decimal" data-field="kg" data-i="${i}" data-j="${j}" value="${esc(s.kg)}" placeholder="${p ? fmtN(num(p.kg)) : (ex.type === 'weight' || ex.type === 'cardio' ? '' : '0')}">
@@ -290,9 +335,14 @@ function exBlock(x, i, a) {
     <button class="btn ghost block" data-act="addSet" data-i="${i}">+ Add set</button>
   </div>`;
 }
+let justTicked = null;
+function setProgress(a) {
+  let done = 0, total = 0; a.exercises.forEach(x => x.sets.forEach(s => { total++; if (s.done) done++; }));
+  return { text: `${done}/${total}`, pct: total ? Math.round(done / total * 100) : 0 };
+}
 function updateActiveStats() {
-  const st = wStats(S.active), v = $('#aw-vol'), s = $('#aw-sets');
-  if (v) v.textContent = fmtN(st.vol) + ' kg'; if (s) s.textContent = st.sets;
+  const st = wStats(S.active), sp = setProgress(S.active), v = $('#aw-vol'), s = $('#aw-sets'), p = $('#aw-prog');
+  if (v) v.textContent = fmtN(st.vol) + ' kg'; if (s) s.textContent = sp.text; if (p) p.style.width = sp.pct + '%';
 }
 
 /* Screen wake lock while logging, so the phone doesn't lock between sets */
@@ -318,8 +368,8 @@ function renderRest() {
   const left = a.restEnd - Date.now();
   el.className = 'on';
   el.innerHTML = `<div class="bar"><i id="rest-bar" style="width:${Math.min(100, left / (a.restTotal * 1000) * 100)}%"></i></div>
-    <div class="row between"><span class="small muted">Rest</span><button class="btn small" data-act="restAdj" data-d="-15">−15s</button>
-    <b id="rest-left">${clock(left)}</b><button class="btn small" data-act="restAdj" data-d="15">+15s</button><button class="btn small primary" data-act="restSkip">Skip</button></div>`;
+    <div class="row between"><div><span class="small muted" style="display:block;font-weight:600">Rest</span><b id="rest-left">${clock(left)}</b></div>
+    <div class="row" style="gap:6px"><button class="btn small" data-act="restAdj" data-d="-15">−15</button><button class="btn small" data-act="restAdj" data-d="15">+15</button><button class="btn small primary" data-act="restSkip">Skip</button></div></div>`;
 }
 setInterval(() => {
   if (!S.active) return;
@@ -335,17 +385,18 @@ setInterval(() => {
 /* ---------- History ---------- */
 V.history = () => {
   const ws = byNewest();
-  if (!ws.length) return { title: 'History', body: '<p class="empty">No workouts yet. Finish your first session and it will appear here.</p>' };
+  if (!ws.length) return { title: 'History', body: '<div class="empty-state"><div class="big">🗓️</div><b>No workouts yet</b>Finish your first session and it will appear here.</div>' };
   const prs = computePRs().byW;
   let month = '', out = '';
   for (const w of ws) {
     const m = new Date(w.start).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
-    if (m !== month) { month = m; out += `<h2>${m}</h2>`; }
+    if (m !== month) { month = m; const n = ws.filter(x => new Date(x.start).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) === m).length; out += `<div class="section-head"><h2>${m}</h2><span class="small muted">${plural(n, 'workout')}</span></div>`; }
     const st = wStats(w), p = (prs.get(w.id) || []).length;
     out += `<a class="card link" href="#/w/${w.id}">
-      <div class="row between"><b>${esc(w.name)}</b>${p ? `<span class="pr">🏆 ${p} PR${p > 1 ? 's' : ''}</span>` : ''}</div>
-      <div class="small muted">${fmtDate(w.start)} · ${fmtDur(st.dur)} · ${fmtN(st.vol)} kg · ${plural(st.sets, 'set')}</div>
-      <div class="small mt">${w.exercises.slice(0, 5).map(x => `${doneSets(x).length} × ${esc(getEx(x.exerciseId).name)}`).join('<br>')}${w.exercises.length > 5 ? `<br><span class="muted">+${w.exercises.length - 5} more</span>` : ''}</div>
+      <div class="row between"><div class="grow"><div class="card-title">${esc(w.name)}</div><div class="small muted">${relDay(w.start)} · ${fmtTime(w.start)}</div></div>${p ? `<span class="pr">🏆 ${p} PR${p > 1 ? 's' : ''}</span>` : ''}</div>
+      <div class="meta"><span>${MINI.time}${fmtDur(st.dur)}</span><span>${MINI.weight}${fmtN(st.vol)} kg</span><span>${MINI.sets}${plural(st.sets, 'set')}</span></div>
+      ${thumbStrip(w.exercises.map(x => x.exerciseId))}
+      <div class="small muted mt">${esc(w.exercises.slice(0, 3).map(x => getEx(x.exerciseId).name).join(' · '))}${w.exercises.length > 3 ? ` · +${w.exercises.length - 3} more` : ''}</div>
     </a>`;
   }
   return { title: 'History', body: out };
@@ -358,15 +409,16 @@ V.w = (id, extra) => {
   return {
     title: 'Workout', back: '#/history',
     body: `
-    ${extra === 'new' ? `<div class="card success"><b>Workout saved 💪</b><div class="small">${prs.length ? `You set ${plural(prs.length, 'personal record')}.` : 'Consistency beats intensity. See you next session.'}</div></div>` : ''}
-    <h3 style="font-size:22px;margin:6px 0 2px">${esc(w.name)}</h3>
+    ${extra === 'new' ? `<div class="celebrate"><div class="big">${prs.length ? '🏆' : '🎉'}</div><b>Workout complete!</b>
+      <div class="small muted">That's workout #${byOldest().findIndex(x => x.id === w.id) + 1}${weekStreak() > 1 ? ` · 🔥 ${weekStreak()}-week streak` : ''}${prs.length ? ` · ${plural(prs.length, 'new PR')}` : ''}</div></div>` : ''}
+    <div class="title-input" style="border:0">${esc(w.name)}</div>
     <div class="muted small">${fmtDate(w.start)} · ${fmtTime(w.start)}</div>
     <div class="stats"><div><span>Duration</span><b>${fmtDur(st.dur)}</b></div><div><span>Volume</span><b>${fmtN(st.vol)} kg</b></div><div><span>Sets</span><b>${st.sets}</b></div></div>
-    ${prs.length ? `<div class="card"><b>🏆 Personal records</b>${prs.map(p => `<div class="small mt">${esc(getEx(p.exerciseId).name)}: ${p.label} <b>${fmtN(p.value)} ${p.unit}</b></div>`).join('')}</div>` : ''}
+    ${prs.length ? `<div class="card" style="border-color:rgba(255,181,71,.3);background:var(--warn-bg)"><b style="color:var(--warn)">🏆 Personal records</b>${prs.map(p => `<div class="small mt">${esc(getEx(p.exerciseId).name)}: ${p.label} <b>${fmtN(p.value)} ${p.unit}</b></div>`).join('')}</div>` : ''}
     ${w.notes ? `<div class="card small">${esc(w.notes).replace(/\n/g, '<br>')}</div>` : ''}
     ${w.exercises.map(x => { const ex = getEx(x.exerciseId), labels = setLabels(x.sets); return `
-      <div class="card"><a class="ex-title" href="#/ex/${ex.id}">${esc(ex.name)}</a>
-        ${x.notes ? `<div class="small muted">${esc(x.notes)}</div>` : ''}
+      <div class="card"><a class="ex-head" href="#/ex/${ex.id}">${thumb(ex.id, ex.name)}<span class="grow"><span class="ex-title">${esc(ex.name)}</span><span class="ex-sub">${esc(ex.muscle)} · ${esc(ex.equipment)}</span></span><span class="chev">›</span></a>
+        ${x.notes ? `<div class="small muted mt">${esc(x.notes)}</div>` : ''}
         <div class="mt">${x.sets.map((s, j) => `<div class="wset"><span class="lbl t-${s.type}">${labels[j]}</span><span class="grow">${esc(setText(s, ex.type))}</span>${ex.type === 'weight' && num(s.reps) > 1 ? `<span class="small muted">1RM ≈ ${fmtN(e1rm(s.kg, s.reps))}</span>` : ''}</div>`).join('')}</div>
       </div>`; }).join('')}
     <div class="btns">
@@ -404,7 +456,7 @@ V.progress = () => {
   return {
     title: 'Progress',
     body: `
-    <div class="stats"><div><span>This week</span><b>${count(wk0)}</b></div><div><span>This month</span><b>${count(m0)}</b></div><div><span>This year</span><b>${count(y0)}</b></div></div>
+    <div class="stats hl"><div><span>This week</span><b>${count(wk0)}</b></div><div><span>This month</span><b>${count(m0)}</b></div><div><span>This year</span><b>${count(y0)}</b></div></div>
     <div class="stats"><div><span>All workouts</span><b>${ws.length}</b></div><div><span>Week streak</span><b>${streak} 🔥</b></div><div><span>Total volume</span><b>${fmtN(ws.reduce((a, w) => a + wStats(w).vol, 0) / 1000)} t</b></div></div>
     ${fieldSeries('weight').length ? `<div class="row between"><h2>Body weight</h2><a class="small" href="#/body">Body ›</a></div><div class="card">${lineChart(fieldSeries('weight'), 'kg', true)}</div>` : ''}
     <h2>Last 12 months</h2><div class="card">${heatmap(ws)}</div>
@@ -579,7 +631,9 @@ V.settings = () => {
     body: `
     <h2>Workout</h2>
     <div class="card"><label>Default rest timer
-      <select data-field="rest">${[0, 30, 45, 60, 90, 120, 150, 180, 240, 300].map(s => `<option value="${s}" ${+S.settings.rest === s ? 'selected' : ''}>${s ? clock(s * 1000) + ' min' : 'Off'}</option>`).join('')}</select></label></div>
+      <select data-field="rest">${[0, 30, 45, 60, 90, 120, 150, 180, 240, 300].map(s => `<option value="${s}" ${+S.settings.rest === s ? 'selected' : ''}>${s ? clock(s * 1000) + ' min' : 'Off'}</option>`).join('')}</select></label>
+      <label style="margin:0">Weekly goal (workouts per week)
+      <select data-field="weeklyGoal">${[1, 2, 3, 4, 5, 6, 7].map(n => `<option value="${n}" ${(S.settings.weeklyGoal || 3) === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
     <h2>Your data</h2>
     <div class="card small">
       <div>${plural(S.workouts.length, 'workout')} · ${plural(sets, 'set')} · ${plural(S.routines.length, 'routine')} · ${plural(S.exercises.length, 'exercise')} · ${S.body.entries.length} body ${S.body.entries.length === 1 ? 'entry' : 'entries'}</div>
@@ -799,7 +853,8 @@ const ACT = {
       return;
     }
     if (s.kg === '') s.kg = '0';
-    s.done = true; startRest(); save(); render();
+    s.done = true; justTicked = `${i}-${j}`; if (navigator.vibrate) navigator.vibrate(12);
+    startRest(); save(); render(); justTicked = null;
   },
   restAdj: t => { const a = S.active; a.restEnd = Math.max(Date.now() + 1000, a.restEnd + +t.dataset.d * 1000); a.restTotal = Math.max(a.restTotal, Math.ceil((a.restEnd - Date.now()) / 1000)); save(); renderRest(); },
   restSkip: () => { S.active.restEnd = null; save(); renderRest(); },
@@ -835,6 +890,10 @@ const ACT = {
   delW: t => { if (!confirm('Delete this workout permanently?')) return; S.workouts = S.workouts.filter(w => w.id !== t.dataset.id); save(true); go('#/history'); },
 
   openEx: t => go('#/ex/' + t.dataset.id),
+  goalSheet: () => openSheet(`<h3>Weekly goal</h3><p class="small muted" style="margin-top:-6px">How many workouts do you want to do each week? Pick something you can keep up all year.</p>
+    <div class="goal-grid">${[1, 2, 3, 4, 5, 6, 7].map(n => `<button class="${(S.settings.weeklyGoal || 3) === n ? 'on' : ''}" data-act="setGoal" data-n="${n}">${n}</button>`).join('')}</div>
+    <button class="btn block" data-act="closeSheet">Close</button>`),
+  setGoal: t => { S.settings.weeklyGoal = +t.dataset.n; save(true); closeSheet(); render(); toast(`Weekly goal: ${plural(+t.dataset.n, 'workout')}`); },
   howTo: t => {
     const ex = getEx(t.dataset.id);
     openSheet(`<div class="sheet-head"><h3 style="margin:0">${esc(ex.name)}</h3><button class="btn small" data-act="closeSheet">Close</button></div>
@@ -913,6 +972,7 @@ document.addEventListener('input', e => {
     case 'kg': case 'reps': a.exercises[+t.dataset.i].sets[+t.dataset.j][f] = t.value; updateActiveStats(); break;
     case 'r-name': S.routines.find(r => r.id === t.dataset.id).name = t.value; break;
     case 'rest': S.settings.rest = +t.value; break;
+    case 'weeklyGoal': S.settings.weeklyGoal = +t.value; break;
     case 'exq': EXF.q = t.value; $('#exList').innerHTML = exRows(filterEx(EXF.q, EXF.m), usageCount()); return;
     case 'pq': PK.q = t.value; refreshPickList(); return;
   }
