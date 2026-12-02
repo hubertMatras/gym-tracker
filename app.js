@@ -75,7 +75,7 @@ let S = load();
 let saveTimer;
 function save(now) {
   clearTimeout(saveTimer);
-  const write = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { alert('Could not save data: ' + e.message); } };
+  const write = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Could not save data: ' + e.message); } };
   if (now) write(); else saveTimer = setTimeout(write, 250);
 }
 addEventListener('pagehide', () => save(true));
@@ -256,8 +256,8 @@ V.workout = () => {
 };
 
 function defaultName() { const h = new Date().getHours(); return h < 12 ? 'Morning workout' : h < 17 ? 'Afternoon workout' : 'Evening workout'; }
-function startWorkout(name, exercises) {
-  if (S.active && !confirm('A workout is already in progress. Discard it and start a new one?')) return;
+async function startWorkout(name, exercises) {
+  if (S.active && !(await ask('Workout in progress', 'You already have a workout running. Discard it and start a new one?', 'Discard & start', true))) return;
   S.active = { id: uid(), name, start: Date.now(), notes: '', exercises };
   save(true); go('#/active');
 }
@@ -710,7 +710,33 @@ function heatmap(ws) {
 /* ---------- sheets (bottom panels) ---------- */
 let PK = null; // exercise picker state
 function openSheet(html, cls = '') { const s = $('#sheet'); s.innerHTML = `<div class="scrim" data-act="closeSheet"></div><div class="panel ${cls}">${html}</div>`; s.classList.add('open'); }
-function closeSheet() { const s = $('#sheet'); s.classList.remove('open'); s.innerHTML = ''; PK = null; }
+function closeSheet() { const s = $('#sheet'); s.classList.remove('open'); s.innerHTML = ''; PK = null; if (ASK) { const f = ASK; ASK = null; f(null); } }
+
+/* In-app replacements for confirm() / prompt() / alert(): native dialogs look out of place in an installed app
+   and some browsers block them. Each returns a Promise. */
+let ASK = null;
+function ask(title, msg, okLabel = 'OK', danger = false) {
+  closeSheet();
+  return new Promise(res => {
+    openSheet(`<h3>${esc(title)}</h3>${msg ? `<p class="muted" style="margin:-4px 0 18px">${esc(msg)}</p>` : ''}
+      <div class="btns"><button class="btn" data-act="askNo">Cancel</button><button class="btn ${danger ? 'danger-solid' : 'primary'}" data-act="askYes">${esc(okLabel)}</button></div>`);
+    ASK = v => res(v === true || (typeof v === 'string' && v));
+  });
+}
+function askText(title, msg, value = '', okLabel = 'OK', danger = false) {
+  closeSheet();
+  return new Promise(res => {
+    openSheet(`<h3>${esc(title)}</h3>${msg ? `<p class="muted" style="margin:-4px 0 12px">${esc(msg)}</p>` : ''}
+      <input id="ask-in" value="${esc(value)}" autocomplete="off">
+      <div class="btns"><button class="btn" data-act="askNo">Cancel</button><button class="btn ${danger ? 'danger-solid' : 'primary'}" data-act="askYes" data-text="1">${esc(okLabel)}</button></div>`);
+    ASK = v => res(typeof v === 'string' ? v : null);
+    setTimeout(() => { const i = $('#ask-in'); if (i) { i.focus(); i.select(); } }, 50);
+  });
+}
+function info(title, msg) {
+  closeSheet();
+  openSheet(`<h3>${esc(title)}</h3><p class="muted" style="margin:-4px 0 18px">${esc(msg)}</p><button class="btn primary block" data-act="closeSheet">OK</button>`);
+}
 function menu(title, items) {
   openSheet(`${title ? `<h3>${esc(title)}</h3>` : ''}${items.map(([label, act, data = {}, cls = '']) =>
     `<button class="menu-item ${cls}" data-act="${act}" ${Object.entries(data).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')}>${label}</button>`).join('')}
@@ -769,13 +795,13 @@ function csv() {
 $('#importFile').addEventListener('change', e => {
   const f = e.target.files[0]; if (!f) return;
   const rd = new FileReader();
-  rd.onload = () => {
+  rd.onload = async () => {
     try {
       const d = JSON.parse(rd.result);
       if (!d || !Array.isArray(d.workouts) || !Array.isArray(d.exercises)) throw new Error('This file is not an IronLog backup.');
-      if (!confirm(`Replace ALL current data with this backup?\n\n${plural(d.workouts.length, 'workout')}, ${plural((d.routines || []).length, 'routine')}.\n\nThis cannot be undone.`)) return;
+      if (!(await ask('Restore this backup?', `It has ${plural(d.workouts.length, 'workout')} and ${plural((d.routines || []).length, 'routine')}. It replaces ALL data currently in the app. This cannot be undone.`, 'Replace my data', true))) { e.target.value = ''; return; }
       S = mergeSeed(d); save(true); toast('Backup restored'); go('#/history');
-    } catch (err) { alert('Import failed: ' + err.message); }
+    } catch (err) { info('Import failed', err.message); }
     e.target.value = '';
   };
   rd.readAsText(f);
@@ -786,10 +812,12 @@ const ij = t => [+t.dataset.i, +t.dataset.j];
 const ACT = {
   back: () => go(curBack || '#/workout'),
   closeSheet,
+  askYes: t => { const f = ASK, v = t.dataset.text ? $('#ask-in').value.trim() : true; ASK = null; closeSheet(); if (f) f(v); },
+  askNo: () => closeSheet(),
   startEmpty: () => startWorkout(defaultName(), []),
   startRoutine: t => { const r = S.routines.find(r => r.id === t.dataset.id); if (!r.exercises.length) return toast('Add exercises to the routine first'); startWorkout(r.name, fromTemplate(r.exercises)); },
   newRoutine: () => { const r = { id: uid(), name: 'New routine', exercises: [] }; S.routines.push(r); save(); go('#/routine/' + r.id); },
-  delRoutine: t => { if (!confirm('Delete this routine? Your logged workouts are not affected.')) return; S.routines = S.routines.filter(r => r.id !== t.dataset.id); save(); go('#/workout'); },
+  delRoutine: async t => { if (!(await ask('Delete routine?', 'Your logged workouts are not affected.', 'Delete', true))) return; S.routines = S.routines.filter(r => r.id !== t.dataset.id); save(); go('#/workout'); },
   rSets: t => { const x = listFor('routine:' + t.dataset.id)[+t.dataset.i]; x.sets = Math.min(10, Math.max(1, x.sets + +t.dataset.d)); save(); render(); },
 
   addEx: t => {
@@ -859,10 +887,16 @@ const ACT = {
   restAdj: t => { const a = S.active; a.restEnd = Math.max(Date.now() + 1000, a.restEnd + +t.dataset.d * 1000); a.restTotal = Math.max(a.restTotal, Math.ceil((a.restEnd - Date.now()) / 1000)); save(); renderRest(); },
   restSkip: () => { S.active.restEnd = null; save(); renderRest(); },
 
-  finish: () => {
+  finish: async () => {
     const a = S.active, done = a.exercises.reduce((n, x) => n + doneSets(x).length, 0), undone = a.exercises.reduce((n, x) => n + x.sets.filter(s => !s.done).length, 0);
-    if (!done) return alert('No completed sets yet. Tick ✓ on the sets you have done, or discard the workout.');
-    if (undone && !confirm(`${plural(undone, 'set')} not ticked will be removed. ${a.editing ? 'Save changes' : 'Finish workout'}?`)) return;
+    if (!done) {
+      const filled = a.exercises.flatMap(x => x.sets).filter(s => num(s.reps) > 0 || num(s.kg) > 0 && getEx(a.exercises.find(x => x.sets.includes(s)).exerciseId).type === 'cardio');
+      if (!filled.length) return info('No completed sets yet', 'Tick ✓ on the sets you have done, or use Discard workout at the bottom of the page.');
+      if (!(await ask('Mark filled sets as done?', `You entered ${plural(filled.length, 'set')} but didn't tick ✓. Mark them done and finish?`, 'Mark done & finish'))) return;
+      filled.forEach(s => { s.done = true; if (s.kg === '') s.kg = '0'; });
+      return ACT.finish();
+    }
+    if (!(await ask(a.editing ? 'Save changes?' : 'Finish workout?', undone ? `${plural(undone, 'set')} not ticked will be removed.` : `${plural(done, 'set')} done. Nice work.`, a.editing ? 'Save' : 'Finish'))) return;
     const w = {
       id: a.id, name: a.name.trim() || 'Workout', start: a.start, end: a.editing ? a.end : Date.now(), notes: a.notes || '',
       exercises: a.exercises.map(x => ({ exerciseId: x.exerciseId, notes: x.notes || '', sets: doneSets(x).map(s => ({ kg: num(s.kg), reps: num(s.reps), type: s.type, done: true })) })).filter(x => x.sets.length),
@@ -871,23 +905,23 @@ const ACT = {
     S.active = null; releaseWake(); save(true);
     go(`#/w/${w.id}${a.editing ? '' : '/new'}`);
   },
-  discard: () => {
+  discard: async () => {
     const a = S.active;
-    if (!confirm(a.editing ? 'Discard your edits?' : 'Discard this workout? Nothing will be saved.')) return;
+    if (!(await ask(a.editing ? 'Discard your edits?' : 'Discard workout?', a.editing ? 'The workout stays as it was.' : 'Nothing from this session will be saved.', 'Discard', true))) return;
     S.active = null; releaseWake(); save(true); go(a.editing ? `#/w/${a.id}` : '#/workout');
   },
-  editW: t => {
-    if (S.active && !confirm('A workout is in progress. Discard it to edit this one?')) return;
+  editW: async t => {
+    if (S.active && !(await ask('Workout in progress', 'Discard it to edit this one?', 'Discard & edit', true))) return;
     const w = S.workouts.find(w => w.id === t.dataset.id);
     S.active = { ...JSON.parse(JSON.stringify(w)), editing: true }; save(true); go('#/active');
   },
   repeatW: t => { const w = S.workouts.find(w => w.id === t.dataset.id); startWorkout(w.name, fromTemplate(w.exercises.map(x => ({ exerciseId: x.exerciseId, setTypes: x.sets.map(s => s.type) })))); },
-  saveRoutineFromW: t => {
-    const w = S.workouts.find(w => w.id === t.dataset.id), name = prompt('Routine name', w.name); if (!name) return;
+  saveRoutineFromW: async t => {
+    const w = S.workouts.find(w => w.id === t.dataset.id), name = await askText('Save as routine', 'Routine name', w.name, 'Save'); if (!name) return;
     const r = { id: uid(), name, exercises: w.exercises.map(x => ({ exerciseId: x.exerciseId, sets: workingSets(x).length || x.sets.length })) };
     S.routines.push(r); save(); toast('Routine saved'); go('#/routine/' + r.id);
   },
-  delW: t => { if (!confirm('Delete this workout permanently?')) return; S.workouts = S.workouts.filter(w => w.id !== t.dataset.id); save(true); go('#/history'); },
+  delW: async t => { if (!(await ask('Delete workout?', 'It will be removed from your history and charts. This cannot be undone.', 'Delete', true))) return; S.workouts = S.workouts.filter(w => w.id !== t.dataset.id); save(true); go('#/history'); },
 
   openEx: t => go('#/ex/' + t.dataset.id),
   goalSheet: () => openSheet(`<h3>Weekly goal</h3><p class="small muted" style="margin-top:-6px">How many workouts do you want to do each week? Pick something you can keep up all year.</p>
@@ -916,7 +950,7 @@ const ACT = {
     else { closeSheet(); render(); }
     toast(id ? 'Exercise updated' : 'Exercise created');
   },
-  delEx: t => { if (!confirm('Delete this custom exercise?')) return; const id = t.dataset.id; S.exercises = S.exercises.filter(e => e.id !== id); S.routines.forEach(r => { r.exercises = r.exercises.filter(x => x.exerciseId !== id); }); save(); go('#/exercises'); },
+  delEx: async t => { if (!(await ask('Delete exercise?', 'This custom exercise will be removed from the library and your routines.', 'Delete', true))) return; const id = t.dataset.id; S.exercises = S.exercises.filter(e => e.id !== id); S.routines.forEach(r => { r.exercises = r.exercises.filter(x => x.exerciseId !== id); }); save(); go('#/exercises'); },
 
   exportJson: () => { S.settings.lastBackup = Date.now(); save(true); download(`ironlog-backup-${stamp()}.json`, JSON.stringify({ ...S, active: null, exportedAt: new Date().toISOString(), appVersion: APP_VERSION }, null, 1), 'application/json'); render(); },
   importJson: () => $('#importFile').click(),
@@ -940,7 +974,7 @@ const ACT = {
     if (k >= 0) S.body.entries[k] = e; else S.body.entries.push(e);
     save(true); closeSheet(); render(); toast('Measurements saved');
   },
-  bodyDel: t => { if (!confirm('Delete this entry?')) return; S.body.entries = S.body.entries.filter(e => e.id !== t.dataset.id); save(true); closeSheet(); render(); },
+  bodyDel: async t => { if (!(await ask('Delete this entry?', 'This cannot be undone.', 'Delete', true))) return; S.body.entries = S.body.entries.filter(e => e.id !== t.dataset.id); save(true); closeSheet(); render(); },
   bodyProfile: () => openSheet(`<h3>Profile</h3>
     <label>Height (cm)<input id="p-height" inputmode="decimal" value="${esc(S.body.height)}" placeholder="e.g. 182"></label>
     <label>Goal body weight (kg, optional)<input id="p-goal" inputmode="decimal" value="${esc(S.body.goal)}" placeholder="e.g. 85"></label>
@@ -950,9 +984,9 @@ const ACT = {
     if ($('#p-height').value && !(h > 100 && h < 250)) return toast('Height should be in cm, e.g. 182');
     S.body.height = h ? String(r1(h)) : ''; S.body.goal = g ? String(r1(g)) : ''; save(true); closeSheet(); render();
   },
-  reset: () => {
-    if (!confirm('Delete ALL workouts, routines and custom exercises from this device?')) return;
-    if (prompt('This cannot be undone. Type DELETE to confirm.') !== 'DELETE') return;
+  reset: async () => {
+    if (!(await ask('Delete all data?', 'All workouts, routines, body measurements and custom exercises on this device will be deleted.', 'Continue', true))) return;
+    if ((await askText('Are you sure?', 'This cannot be undone. Type DELETE to confirm.', '', 'Delete everything', true)) !== 'DELETE') return toast('Nothing was deleted');
     S = defaultState(); save(true); go('#/workout');
   },
 };

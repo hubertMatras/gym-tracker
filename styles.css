@@ -311,3 +311,4 @@ details[open] summary::after { transform: rotate(-90deg); }
 .bgrid label { margin-bottom: 10px; }
 .stats div[data-act] { cursor: pointer; }
 .ex-sub { display: block; margin-top: 1px; }
+.btn.danger-solid { background: linear-gradient(180deg, #ff6b6b, #e5484d); color: #fff; box-shadow: 0 6px 18px rgba(255,92,92,.25); }

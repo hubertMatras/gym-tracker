@@ -1,6 +1,6 @@
 // Offline support. Serves the app from cache, refreshes the cache in the background.
 // Bump CACHE when you change files so phones pick up the new version.
-const CACHE = 'ironlog-v4';
+const CACHE = 'ironlog-v5';
 const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'exercises.js', 'exercise-info.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 importScripts('exercise-info.js'); // defines EXERCISE_INFO, used to pre-download exercise photos
 const IMAGES = Object.values(EXERCISE_INFO).flatMap(m => m.images);
