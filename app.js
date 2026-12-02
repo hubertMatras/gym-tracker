@@ -33,6 +33,27 @@ function weekStart(ts) { const d = new Date(ts); d.setHours(0, 0, 0, 0); d.setDa
 function e1rm(kg, reps) { kg = num(kg); reps = num(reps); if (kg <= 0 || reps <= 0) return 0; return reps === 1 ? kg : kg * (1 + reps / 30); }
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2200); }
 const initials = name => name.split(/[\s-]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : '';
+
+/* ---------- exercise photos & instructions (exercise-info.js, from free-exercise-db) ---------- */
+const media = id => (typeof EXERCISE_INFO !== 'undefined' && EXERCISE_INFO[id]) || null;
+function thumb(id, name, badge) {
+  const m = media(id);
+  return `<div class="avatar ${m ? 'has-img' : ''}">${m ? `<img src="${m.images[0]}" loading="lazy" alt="">` : esc(initials(name))}${badge ? `<span class="badge">${badge}</span>` : ''}</div>`;
+}
+function demo(id) {
+  const m = media(id);
+  if (!m) return '<div class="demo empty">No demo photo for this exercise yet</div>';
+  return `<div class="demo"><img src="${m.images[0]}" alt="Start position"><img class="end" src="${m.images[1] || m.images[0]}" alt="End position"></div>`;
+}
+function howTo(ex, open = true) {
+  const m = media(ex.id), yt = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(ex.name + ' exercise proper form');
+  const meta = m ? [m.level && cap(m.level), m.primary.length && 'Targets: ' + m.primary.join(', '), m.secondary.length && 'Also works: ' + m.secondary.join(', ')].filter(Boolean).join(' · ') : '';
+  return `${demo(ex.id)}
+    ${meta ? `<div class="small muted mt">${esc(meta)}</div>` : ''}
+    ${m && m.steps.length ? `<details class="mt" ${open ? 'open' : ''}><summary>How to do it</summary><ol class="steps">${m.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol></details>` : ''}
+    <a class="btn block mt" href="${yt}" target="_blank" rel="noopener">▶ Watch form videos on YouTube</a>`;
+}
 
 /* ---------- state ---------- */
 function defaultState() {
@@ -209,6 +230,7 @@ V.routine = id => {
     <h2>Exercises</h2>
     ${r.exercises.length ? r.exercises.map((x, i) => { const ex = getEx(x.exerciseId); return `
       <div class="card row">
+        <button class="ex-head grow" data-act="howTo" data-id="${ex.id}" style="flex:0">${thumb(ex.id, ex.name)}</button>
         <div class="grow"><b>${esc(ex.name)}</b><div class="small muted">${esc(ex.muscle)} · ${esc(ex.equipment)}</div></div>
         <div class="stepper"><button data-act="rSets" data-id="${r.id}" data-i="${i}" data-d="-1">−</button><span>${plural(x.sets, 'set')}</span><button data-act="rSets" data-id="${r.id}" data-i="${i}" data-d="1">+</button></div>
         <button class="icon" data-act="exMenu" data-ctx="routine:${r.id}" data-i="${i}" aria-label="Options">${ICON.more}</button>
@@ -249,7 +271,7 @@ function exBlock(x, i, a) {
   const ex = getEx(x.exerciseId), T = TYPES[ex.type] || TYPES.weight, prev = prevSets(ex.id, a.id), labels = setLabels(x.sets);
   return `
   <div class="card">
-    <div class="row between"><a class="ex-title" href="#/ex/${ex.id}">${esc(ex.name)}</a>
+    <div class="row between"><button class="ex-head" data-act="howTo" data-id="${ex.id}">${thumb(ex.id, ex.name)}<span class="ex-title">${esc(ex.name)}</span></button>
       <button class="icon" data-act="exMenu" data-ctx="active" data-i="${i}" aria-label="Exercise options">${ICON.more}</button></div>
     <input class="note" data-field="ex-note" data-i="${i}" value="${esc(x.notes)}" placeholder="Add notes here...">
     <div class="sets">
@@ -389,7 +411,7 @@ V.progress = () => {
     <div class="card">${musArr.length ? musArr.map(([m, n]) => `<div class="hbar"><span>${esc(m)}</span><div class="track"><i style="width:${n / musMax * 100}%"></i></div><b>${n}</b></div>`).join('') : '<p class="empty small">No sets in the last 30 days.</p>'}</div>
     <h2>Your main lifts</h2>
     <div class="card">${top.map(([id, n]) => { const ex = getEx(id), b = best.get(id) || {}, k = prKinds(ex.type)[ex.type === 'weight' ? 1 : 0][0], rec = b[k]; return `
-      <a class="list-item" href="#/ex/${id}"><div class="avatar">${esc(initials(ex.name))}</div>
+      <a class="list-item" href="#/ex/${id}">${thumb(id, ex.name)}
       <div class="grow"><b>${esc(ex.name)}</b><div class="small muted">${plural(n, 'session')}${rec ? ` · ${rec.label}: ${fmtN(rec.value)} ${rec.unit}` : ''}</div></div><span class="muted">›</span></a>`; }).join('')}</div>`,
   };
 };
@@ -406,7 +428,7 @@ function exRows(list, use, selected) {
   if (!list.length) return '<p class="empty">No exercises match. Create a custom one below.</p>';
   return list.map(e => { const k = selected ? selected.indexOf(e.id) : -1; return `
     <div class="list-item ${k >= 0 ? 'sel' : ''}" data-act="${selected ? 'pickToggle' : 'openEx'}" data-id="${e.id}">
-      <div class="avatar">${k >= 0 ? k + 1 : esc(initials(e.name))}</div>
+      ${thumb(e.id, e.name, k >= 0 ? k + 1 : '')}
       <div class="grow"><b>${esc(e.name)}</b><div class="small muted">${esc(e.muscle)} · ${esc(e.equipment)}${e.custom ? ' · custom' : ''}</div></div>
       ${use.get(e.id) ? `<span class="small muted">${use.get(e.id)}×</span>` : ''}
     </div>`; }).join('');
@@ -438,7 +460,8 @@ V.ex = id => {
     title: ex.name, back: '#/exercises',
     right: `<button class="btn small ghost" data-act="editEx" data-id="${id}">Edit</button>`,
     body: `
-    <div class="muted small">${esc(ex.muscle)} · ${esc(ex.equipment)} · ${esc(TYPES[ex.type].label)}</div>
+    <div class="muted small" style="margin-bottom:10px">${esc(ex.muscle)} · ${esc(ex.equipment)} · ${esc(TYPES[ex.type].label)}</div>
+    <div class="card">${howTo(ex, !sessions.length)}</div>
     <h2>Personal records</h2><div class="records">${recs}</div>
     <h2>Progress</h2>
     <div class="card">
@@ -718,6 +741,11 @@ const ACT = {
   delW: t => { if (!confirm('Delete this workout permanently?')) return; S.workouts = S.workouts.filter(w => w.id !== t.dataset.id); save(true); go('#/history'); },
 
   openEx: t => go('#/ex/' + t.dataset.id),
+  howTo: t => {
+    const ex = getEx(t.dataset.id);
+    openSheet(`<div class="sheet-head"><h3 style="margin:0">${esc(ex.name)}</h3><button class="btn small" data-act="closeSheet">Close</button></div>
+      ${howTo(ex)}<a class="btn ghost block mt" href="#/ex/${ex.id}">History &amp; records ›</a>`);
+  },
   exMuscle: t => { EXF.m = t.dataset.m; $('#exChips').innerHTML = chips('exMuscle', EXF.m); $('#exList').innerHTML = exRows(filterEx(EXF.q, EXF.m), usageCount()); },
   exMetric: t => { EXM[t.dataset.id] = t.dataset.k; render(); },
   newExercise: t => exForm(null, t.dataset.from),

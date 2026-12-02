@@ -7,7 +7,8 @@ A Hevy-style workout tracker that runs in your phone's browser and installs to t
 - **Log workouts**: start empty or from a routine. Per set: kg, reps, set type (warm-up, normal, drop, failure). The "Previous" column shows what you did last time; tap ✓ and empty boxes fill from last time.
 - **Rest timer** starts automatically after each ticked set (default 90s, change in Settings). Beeps/vibrates when done.
 - **Routines**: save your training days (e.g. Push / Pull / Legs) and start them in one tap.
-- **Exercise library**: ~110 common gym exercises across all muscle groups, plus your own custom ones. Edit any of them to match your gym.
+- **Exercise library**: 115 common gym exercises across all muscle groups, plus your own custom ones. Edit any of them to match your gym.
+- **How to do each exercise**: every built-in exercise has a start/end photo animation, step-by-step instructions, target muscles and a link to YouTube form videos. Tap the exercise name during a workout to see it without leaving the session. Photos are stored in the repo and cached on your phone, so they work offline.
 - **History**: every workout with duration, volume, sets and PRs. Edit, repeat, delete, or save as a routine.
 - **Progress**: workouts per week, weekly volume, a 12-month training calendar, week streak, sets per muscle group.
 - **Per-exercise charts and records**: estimated 1RM, heaviest weight, session volume, best set volume (or reps / hold time / distance for bodyweight, timed and cardio exercises).
@@ -52,6 +53,8 @@ Plain HTML, CSS and JavaScript. No build step, no dependencies.
 | `index.html` | Page shell |
 | `app.js` | All app logic, screens and charts |
 | `exercises.js` | Starter exercise library (edit to match your gym) |
+| `exercise-info.js`, `img/` | Exercise photos and instructions (generated, see below) |
+| `tools/build_exercise_media.py` | Downloads photos and instructions for the library |
 | `styles.css` | Look and feel (dark theme) |
 | `sw.js` | Offline support |
 | `manifest.webmanifest`, `icons/` | Home-screen app name and icon |
@@ -59,3 +62,19 @@ Plain HTML, CSS and JavaScript. No build step, no dependencies.
 To test locally: `python3 -m http.server 8000` in this folder, then open http://localhost:8000.
 
 After changing any file, bump `CACHE` in `sw.js` (e.g. `ironlog-v2`) before pushing, so phones fetch the new version. The update shows after the app is closed and reopened (sometimes twice).
+
+## Exercise photos and instructions
+
+Photos and instructions come from [free-exercise-db](https://github.com/yuhonas/free-exercise-db), released into the public domain (Unlicense), so they are free to use.
+
+To add a photo for a new exercise:
+1. Add the exercise to `exercises.js`.
+2. Find its match on https://yuhonas.github.io/free-exercise-db/ and add a line to `MAP` in `tools/build_exercise_media.py`.
+3. Download the dataset and run the script (macOS):
+   ```bash
+   curl -sSL -o /tmp/fedb.json https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/dist/exercises.json
+   python3 tools/build_exercise_media.py /tmp/fedb.json
+   ```
+4. Bump `CACHE` in `sw.js` and push.
+
+Custom exercises you create in the app have no photo, but still get the YouTube form-video link.
