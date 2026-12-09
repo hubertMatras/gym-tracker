@@ -275,11 +275,14 @@ V.routine = id => {
     <input class="title-input" data-field="r-name" data-id="${r.id}" value="${esc(r.name)}" placeholder="Routine name">
     <h2>Exercises</h2>
     ${r.exercises.length ? r.exercises.map((x, i) => { const ex = getEx(x.exerciseId); return `
-      <div class="card row">
-        <button class="ex-head grow" data-act="howTo" data-id="${ex.id}" style="flex:0">${thumb(ex.id, ex.name)}</button>
-        <div class="grow"><b>${esc(ex.name)}</b><div class="small muted">${esc(ex.muscle)} · ${esc(ex.equipment)}</div></div>
-        <div class="stepper"><button data-act="rSets" data-id="${r.id}" data-i="${i}" data-d="-1">−</button><span>${plural(x.sets, 'set')}</span><button data-act="rSets" data-id="${r.id}" data-i="${i}" data-d="1">+</button></div>
-        <button class="icon" data-act="exMenu" data-ctx="routine:${r.id}" data-i="${i}" aria-label="Options">${ICON.more}</button>
+      <div class="card rex">
+        <div class="row">
+          <button class="thumb-btn" data-act="howTo" data-id="${ex.id}" aria-label="How to do ${esc(ex.name)}">${thumb(ex.id, ex.name)}</button>
+          <div class="grow"><b class="rex-name">${esc(ex.name)}</b><div class="small muted">${esc(ex.muscle)} · ${esc(ex.equipment)}</div></div>
+          <button class="icon" data-act="exMenu" data-ctx="routine:${r.id}" data-i="${i}" aria-label="Options">${ICON.more}</button>
+        </div>
+        <div class="row between rex-foot"><span class="small muted">Sets</span>
+          <div class="stepper"><button data-act="rSets" data-id="${r.id}" data-i="${i}" data-d="-1">−</button><span>${plural(x.sets, 'set')}</span><button data-act="rSets" data-id="${r.id}" data-i="${i}" data-d="1">+</button></div></div>
       </div>`; }).join('') : '<p class="empty">Add the exercises you do on this day.</p>'}
     <button class="btn block" data-act="addEx" data-ctx="routine:${r.id}">+ Add exercises</button>
     <button class="btn primary block mt" data-act="startRoutine" data-id="${r.id}">Start routine</button>

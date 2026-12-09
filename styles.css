@@ -315,3 +315,7 @@ details[open] summary::after { transform: rotate(-90deg); }
 .stats div[data-act] { cursor: pointer; }
 .ex-sub { display: block; margin-top: 1px; }
 .btn.danger-solid { background: linear-gradient(180deg, #ff6b6b, #e5484d); color: #fff; box-shadow: 0 6px 18px rgba(255,92,92,.25); }
+/* photo button on routine rows: keeps its own width so it never covers the exercise name */
+.thumb-btn { flex: none; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 12px; }
+.rex .rex-name { display: block; font-size: 16px; line-height: 1.25; }
+.rex-foot { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
