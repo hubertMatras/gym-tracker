@@ -1,0 +1,113 @@
+/* Screen-specific styles, grouped by screen. */
+
+/* ============ Home hero ============ */
+.hero { position: relative; overflow: hidden; border-radius: 22px; padding: 18px; margin-bottom: 6px;
+  background: linear-gradient(150deg, #1b2a45 0%, #151a24 55%, #141820 100%); border: 1px solid rgba(106,168,255,.18); box-shadow: var(--shadow); }
+.hero::after { content: ''; position: absolute; right: -60px; top: -60px; width: 200px; height: 200px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(61,139,255,.25), transparent 70%); pointer-events: none; }
+.hero-title { font-size: 20px; font-weight: 800; letter-spacing: -.02em; margin: 4px 0 4px; line-height: 1.2; }
+.ring-btn { background: none; border: 0; padding: 0; cursor: pointer; flex: none; }
+.ring { width: 84px; height: 84px; }
+.ring circle { fill: none; stroke-width: 8; }
+.ring .track { stroke: rgba(255,255,255,.08); }
+.ring .val { stroke: var(--accent); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dashoffset .6s var(--ease); }
+.ring.done .val { stroke: var(--ok); }
+.ring text { fill: var(--text); stroke: none; font-family: inherit; }
+.ring .big { font-size: 24px; font-weight: 800; }
+.ring .sm { font-size: 11px; fill: var(--muted); font-weight: 600; }
+
+/* thumbnail strip (routine and history cards) */
+.strip { display: flex; margin: 12px 0 2px; padding-left: 8px; }
+.strip .avatar { width: 38px; height: 38px; margin-left: -8px; border: 2.5px solid var(--card); font-size: 12px; }
+.strip .avatar.more { background: var(--card3); color: var(--text2); }
+.strip .avatar { border-radius: 50%; }
+
+/* ============ Live workout ============ */
+.aw-bar { position: sticky; top: var(--top); z-index: 5; margin: 6px -16px 14px; padding: 10px 16px 12px;
+  background: rgba(11,13,17,.86); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-bottom: 1px solid var(--line);
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.aw-bar span { display: block; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+.aw-bar b { font-size: 18px; font-weight: 750; }
+.aw-prog { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: rgba(255,255,255,.07); overflow: hidden; }
+.aw-prog i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--accent), var(--ok)); transition: width .4s var(--ease); }
+.ex-card { padding: 14px 12px 8px; }
+.ex-title { font-weight: 700; font-size: 17px; letter-spacing: -.01em; }
+.ex-sub { font-size: 12.5px; color: var(--muted); font-weight: 500; display: block; margin-top: 1px; }
+.sets { margin: 8px 0 4px; }
+.sh, .sr { display: grid; grid-template-columns: 36px 1fr 70px 60px 44px; gap: 6px; align-items: center; padding: 4px 4px; }
+.sh { font-size: 11px; color: var(--faint); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+.sh span { text-align: center; }
+.sh svg { width: 15px; height: 15px; justify-self: center; }
+.sr { border-radius: 12px; transition: background .25s var(--ease); }
+.sr input { text-align: center; padding: 9px 2px; font-weight: 700; font-size: 17px; border-radius: 10px; background: var(--card2); }
+.sr input::placeholder { color: var(--faint); font-weight: 600; }
+.sr.done { background: var(--ok-bg); }
+.sr.done input { background: transparent; }
+.setno, .prev, .tick { border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; padding: 6px 0; }
+.setno { font-weight: 800; border-radius: 9px; height: 34px; background: var(--card2); font-size: 14px; }
+.sr.done .setno { background: transparent; }
+.setno.t-warmup { color: var(--warn); }
+.setno.t-drop { color: var(--purple); }
+.setno.t-failure { color: var(--danger); }
+.prev { color: var(--muted); font-size: 13px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tick { height: 38px; border-radius: 10px; background: var(--card2); display: grid; place-items: center; color: var(--faint); transition: background .2s, color .2s, transform .12s; }
+.tick:active { transform: scale(.9); }
+.sr.done .tick { background: var(--ok); color: #04210f; }
+.sr.just .tick svg { animation: pop .35s var(--ease); }
+.sr.just { animation: flash .6s ease-out; }
+@keyframes pop { 0% { transform: scale(.3); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
+@keyframes flash { 0% { background: rgba(47,210,122,.35); } 100% { background: var(--ok-bg); } }
+/* exercise name + photo button at the top of each exercise card */
+.ex-head { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ex-head .ex-title { color: var(--text); display: block; }
+
+/* ============ Routine editor ============ */
+/* photo button keeps its own width so it never covers the exercise name */
+.thumb-btn { flex: none; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 12px; }
+.rex .rex-name { display: block; font-size: 16px; line-height: 1.25; }
+.rex-foot { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+
+/* ============ Records ============ */
+.records { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.records div { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px; }
+.records span { display: block; font-size: 12px; font-weight: 600; color: var(--muted); }
+.records b { font-size: 20px; font-weight: 800; letter-spacing: -.01em; }
+.records small { display: block; color: var(--faint); font-size: 11.5px; margin-top: 2px; }
+
+/* ============ Celebration ============ */
+.celebrate { text-align: center; padding: 22px 16px; margin-bottom: 14px; border-radius: 22px;
+  background: radial-gradient(400px 160px at 50% 0, rgba(47,210,122,.25), transparent), var(--card); border: 1px solid rgba(47,210,122,.3); }
+.celebrate .big { font-size: 44px; line-height: 1; animation: pop .6s var(--ease); }
+.celebrate b { display: block; font-size: 21px; font-weight: 800; margin-top: 8px; }
+
+/* ============ Charts ============ */
+.chart { width: 100%; height: auto; display: block; }
+.chart text { fill: var(--muted); font-size: 10px; font-family: inherit; stroke: none; }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .ln { stroke: var(--accent); stroke-width: 2.5; fill: none; }
+.chart .area { fill: url(#fade); fill: rgba(61,139,255,.13); stroke: none; }
+.chart .dot { fill: var(--accent); stroke: var(--card); stroke-width: 2; }
+.chart .bar { fill: var(--accent); stroke: none; }
+.heat { width: 100%; height: auto; display: block; }
+.heat rect { fill: var(--card2); stroke: none; }
+.heat rect.on { fill: var(--accent); }
+.heat rect.on2 { fill: #8cc0ff; }
+.heat text { fill: var(--muted); font-size: 9px; stroke: none; }
+.hbar { display: grid; grid-template-columns: 92px 1fr 34px; gap: 10px; align-items: center; font-size: 14px; margin: 8px 0; }
+.hbar .track { height: 9px; background: var(--card2); border-radius: 5px; overflow: hidden; }
+.hbar .track i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 5px; }
+.hbar b { text-align: right; font-size: 13px; }
+
+/* ============ Exercise demo photos ============ */
+.demo { position: relative; aspect-ratio: 3 / 2; border-radius: 16px; overflow: hidden; background: #fff; }
+.demo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.demo .end { animation: demo-flip 2.4s ease-in-out infinite; }
+@keyframes demo-flip { 0%, 35% { opacity: 0; } 50%, 85% { opacity: 1; } 100% { opacity: 0; } }
+.demo.empty { display: grid; place-items: center; aspect-ratio: 3 / 1; background: var(--card2); color: var(--muted); font-size: 14px; }
+
+/* ============ Body ============ */
+.bgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+.bgrid label { margin-bottom: 10px; }
+
+/* ============ Accessibility ============ */
+@media (prefers-reduced-motion: reduce) { .demo .end { animation-duration: 5s; } * { transition: none !important; } }

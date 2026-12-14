@@ -47,29 +47,70 @@ Open it from the home-screen icon from then on, not from the browser tab (they u
 
 ## Changing the app
 
-Plain HTML, CSS and JavaScript. No build step, no dependencies.
+Plain HTML, CSS and JavaScript (ES modules). No build step, no dependencies.
 
-| File | What it is |
-|---|---|
-| `index.html` | Page shell |
-| `app.js` | All app logic, screens and charts |
-| `exercises.js` | Starter exercise library (edit to match your gym) |
-| `exercise-info.js`, `img/` | Exercise photos and instructions (generated, see below) |
-| `tools/build_exercise_media.py` | Downloads photos and instructions for the library |
-| `styles.css` | Look and feel (dark theme) |
-| `sw.js` | Offline support |
-| `manifest.webmanifest`, `icons/` | Home-screen app name and icon |
+```
+index.html              page shell, loads the CSS and js/main.js
+sw.js                   offline support (service worker)
+manifest.webmanifest    home-screen name and icon (icons/)
+css/
+  base.css              design tokens, buttons, cards, forms, lists
+  shell.css             header, tab bar, bottom sheets, rest timer, toast
+  screens.css           styles for individual screens
+data/
+  exercises.js          starter exercise library (edit to match your gym)
+  exercise-info.js      exercise photos and steps (generated, see below)
+img/                    exercise photos
+js/
+  main.js               entry point: loads every screen, wires up taps and typing
+  config.js             constants: exercise types, muscles, body fields, defaults
+  core/                 no screens here
+    store.js            saved data (S), load, save, upgrade old data
+    workouts.js         workout maths: volume, records, streaks
+    router.js           #/routes and drawing the current screen
+    registry.js         where screens register their views, actions and fields
+    utils.js            formatting, dates, numbers, CSV
+  ui/                   reusable building blocks
+    sheets.js           bottom sheets, ask(), askText(), info(), menu()
+    charts.js           line, bar, calendar and ring charts
+    media.js            exercise photos and how-to
+    icons.js, dom.js
+  features/             one file per screen or feature
+    home.js, routines.js, active-workout.js, rest-timer.js, history.js,
+    progress.js, body.js, exercises.js, exercise-picker.js,
+    exercise-list-ui.js, list-editing.js, settings.js, backup.js
+tools/
+  check.py              quick health check (run before committing)
+  build_exercise_media.py   downloads photos and steps for the library
+```
 
-To test locally: `python3 -m http.server 8000` in this folder, then open http://localhost:8000.
+### How a screen works
 
-After changing any file, bump `CACHE` in `sw.js` (e.g. `ironlog-v2`) before pushing, so phones fetch the new version. The update shows after the app is closed and reopened (sometimes twice).
+Each file in `js/features/` plugs itself into `js/core/registry.js`:
+
+- `views.history = () => ({ title, body })` draws the screen at `#/history`.
+- `actions.delW = el => {...}` runs when a `<button data-act="delW">` is tapped.
+- `fields.rest = el => {...}` runs when a `<select data-field="rest">` changes.
+
+To add a screen: create a file in `js/features/`, import it in `js/main.js`, and add it to `FILES` in `sw.js`.
+
+### Rules that keep your data safe
+
+- All data is one object, `S`, saved in localStorage under `ironlog.v1` (shape documented in `js/core/store.js`). Never rename that key.
+- When changing the data shape, only add fields. `upgrade()` in `store.js` fills in anything missing in older saved data.
+
+### Before pushing
+
+1. `python3 tools/check.py` (checks the offline file list and imports).
+2. Test locally: `python3 -m http.server 8000` in this folder, then open http://localhost:8000.
+3. Bump `CACHE` in `sw.js` (e.g. `ironlog-v10`) so phones fetch the new version. Phones switch to it the next time the app is opened.
 
 ## Exercise photos and instructions
 
 Photos and instructions come from [free-exercise-db](https://github.com/yuhonas/free-exercise-db), released into the public domain (Unlicense), so they are free to use.
 
 To add a photo for a new exercise:
-1. Add the exercise to `exercises.js`.
+1. Add the exercise to `data/exercises.js`.
 2. Find its match on https://yuhonas.github.io/free-exercise-db/ and add a line to `MAP` in `tools/build_exercise_media.py`.
 3. Download the dataset and run the script (macOS):
    ```bash

@@ -2,7 +2,7 @@
 // Format: [name, muscle group, equipment, tracking type]
 // Tracking types: weight (kg x reps), bodyweight (reps, optional added kg),
 // time (seconds, optional added kg), cardio (km + minutes). Default is weight.
-const SEED_EXERCISES = [
+export const SEED_EXERCISES = [
   // Chest
   ['Bench Press', 'Chest', 'Barbell'],
   ['Incline Bench Press', 'Chest', 'Barbell'],

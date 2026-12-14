@@ -1,9 +1,22 @@
 // Offline support. Serves the app from cache, refreshes the cache in the background.
 // Bump CACHE when you change files so phones pick up the new version.
-const CACHE = 'ironlog-v8';
-const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'exercises.js', 'exercise-info.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
-importScripts('exercise-info.js'); // defines EXERCISE_INFO, used to pre-download exercise photos
-const IMAGES = Object.values(EXERCISE_INFO).flatMap(m => m.images);
+const CACHE = 'ironlog-v9';
+
+// Every file the app needs offline. Run `python3 tools/check.py` after adding or renaming a file.
+const FILES = [
+  './', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
+  'css/base.css', 'css/shell.css', 'css/screens.css',
+  'data/exercises.js', 'data/exercise-info.js',
+  'js/main.js', 'js/config.js',
+  'js/core/registry.js', 'js/core/router.js', 'js/core/store.js', 'js/core/utils.js', 'js/core/workouts.js',
+  'js/ui/charts.js', 'js/ui/dom.js', 'js/ui/icons.js', 'js/ui/media.js', 'js/ui/sheets.js',
+  'js/features/active-workout.js', 'js/features/backup.js', 'js/features/body.js', 'js/features/exercise-list-ui.js',
+  'js/features/exercise-picker.js', 'js/features/exercises.js', 'js/features/history.js', 'js/features/home.js',
+  'js/features/list-editing.js', 'js/features/progress.js', 'js/features/rest-timer.js', 'js/features/routines.js',
+  'js/features/settings.js',
+];
+importScripts('data/exercise-info.js'); // sets self.EXERCISE_INFO, used to pre-download exercise photos
+const IMAGES = Object.values(self.EXERCISE_INFO).flatMap(m => m.images);
 
 self.addEventListener('install', e => {
   // cache: 'reload' skips the browser's HTTP cache, so a new version never stores old files

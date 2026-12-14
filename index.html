@@ -11,7 +11,9 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/shell.css">
+  <link rel="stylesheet" href="css/screens.css">
   <title>IronLog</title>
 </head>
 <body>
@@ -22,8 +24,9 @@
   <div id="sheet"></div>
   <div id="toast"></div>
   <input type="file" id="importFile" accept="application/json,.json" hidden>
-  <script src="exercises.js"></script>
-  <script src="exercise-info.js"></script>
-  <script src="app.js"></script>
+  <!-- Exercise photos and steps: a plain script because the service worker reads it too -->
+  <script src="data/exercise-info.js"></script>
+  <!-- The app: ES modules, starting from js/main.js -->
+  <script type="module" src="js/main.js"></script>
 </body>
 </html>
