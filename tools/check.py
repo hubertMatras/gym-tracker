@@ -2,6 +2,7 @@
 
 1. Every app file (css/, data/, js/) is in the service worker's offline list, and the list has no stale entries.
 2. Every relative import in js/ points to a file that exists.
+3. The Firebase SDK version is the same everywhere it is pinned (js/core/firebase.js and sw.js).
 """
 import os, re, sys
 
@@ -14,6 +15,7 @@ on_disk = {os.path.relpath(os.path.join(d, f), ROOT)
            for folder in ('css', 'data', 'js') for d, _, fs in os.walk(os.path.join(ROOT, folder)) for f in fs if not f.startswith('.')}
 for f in sorted(on_disk - listed):
     problems.append(f'sw.js FILES is missing {f} (it would not work offline)')
+on_disk.add('firebase-config.js')
 for f in sorted(listed - on_disk - {'./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'}):
     problems.append(f'sw.js FILES lists {f}, which does not exist')
 
@@ -26,6 +28,13 @@ for f in sorted(on_disk):
         path = os.path.normpath(os.path.join(os.path.dirname(f), target))
         if not os.path.exists(os.path.join(ROOT, path)):
             problems.append(f'{f} imports {target}, which does not exist')
+
+versions = {}
+for f in ('js/core/firebase.js', 'sw.js'):
+    for v in re.findall(r'firebasejs/([0-9.]+)/', open(os.path.join(ROOT, f)).read()):
+        versions.setdefault(v, set()).add(f)
+if len(versions) != 1:
+    problems.append(f'Firebase SDK version differs between files: {versions}')
 
 print('\n'.join(problems) if problems else 'All good.')
 sys.exit(1 if problems else 0)
