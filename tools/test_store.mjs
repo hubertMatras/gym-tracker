@@ -109,9 +109,10 @@ await test('both have data + "merge": only missing items added, no cloud documen
   assert.equal(info.cloudEmpty, false);
   const uploaded = fake.log.map(l => l.key);
   assert.ok(!uploaded.includes(`workouts/${backup.workouts[0].id}`), 'clashing workout not overwritten');
-  assert.ok(!uploaded.includes('settings/main'), 'cloud settings not overwritten');
   assert.equal(fake.server.get(`workouts/${backup.workouts[0].id}`).notes, 'CLOUD VERSION');
-  assert.equal(fake.server.get('settings/main').rest, 60);
+  assert.equal(fake.server.get('settings/main').rest, 60, 'cloud value kept');
+  assert.equal(fake.server.get('settings/main').height, '190', 'cloud value kept');
+  assert.equal(fake.server.get('settings/main').lastBackup, backup.settings.lastBackup ?? undefined, 'empty field filled from the phone');
   assert.equal(store.S.workouts.length, backup.workouts.length + 1);
   assert.equal(storage.get('ironlog.v1.pre-cloud'), oldLocal);
 });

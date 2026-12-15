@@ -76,8 +76,17 @@ test('migration merge never touches documents the cloud already has', () => {
   const cloud = new Map([['workouts/w1', { id: 'w1', name: 'Cloud version' }], ['settings/main', { rest: 60 }]]);
   const merged = missingDocs(cloud, stateToDocs(sample()));
   const keys = merged.map(([k]) => k);
-  assert.ok(!keys.includes('workouts/w1') && !keys.includes('settings/main'));
+  assert.ok(!keys.includes('workouts/w1'));
+  assert.equal(new Map(merged).get('settings/main').rest, 60, 'existing cloud setting kept');
   assert.ok(keys.includes('workouts/w0'));
+});
+
+test('migration merge fills settings the cloud left empty, keeps the ones it has', () => {
+  const cloud = new Map([['settings/main', { rest: 60, height: '', goal: '', lastBackup: null }]]);
+  const merged = new Map(missingDocs(cloud, stateToDocs(sample())));
+  assert.deepEqual(merged.get('settings/main'), { rest: 60, height: '184', goal: '80', lastBackup: 5, weeklyGoal: 4 });
+  const full = new Map([['settings/main', { rest: 60, height: '170', goal: '70', lastBackup: 1, weeklyGoal: 2 }]]);
+  assert.equal(new Map(missingDocs(full, stateToDocs(sample()))).has('settings/main'), false, 'nothing to fill: not written');
 });
 
 test('batches never exceed 500 operations', () => {

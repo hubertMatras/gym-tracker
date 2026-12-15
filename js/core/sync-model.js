@@ -77,9 +77,18 @@ export function diffDocs(current, next) {
   return { sets, deletes };
 }
 
-/** Merge for migration: only documents the cloud does not have yet. Never changes an existing cloud document. */
+/** Merge for migration: documents the cloud does not have yet, plus settings/main with any field the cloud
+    has left empty filled in from this device (e.g. height). A value already in the cloud is never changed. */
 export function missingDocs(cloud, local) {
-  return [...local].filter(([key]) => !cloud.has(key));
+  const out = [...local].filter(([key]) => !cloud.has(key));
+  const theirs = cloud.get('settings/main'), ours = local.get('settings/main');
+  if (theirs && ours) {
+    const empty = v => v === undefined || v === null || v === '';
+    const filled = { ...theirs };
+    for (const [k, v] of Object.entries(ours)) if (empty(theirs[k]) && !empty(v)) filled[k] = v;
+    if (canonical(filled) !== canonical(theirs)) out.push(['settings/main', filled]);
+  }
+  return out;
 }
 
 /** Split a list into chunks that fit in one batched write. */
