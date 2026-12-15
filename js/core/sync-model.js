@@ -65,10 +65,14 @@ export function docsToState(docs) {
   };
 }
 
+/** JSON with object keys sorted, so two documents compare equal whatever order their fields are in
+    (Firestore does not keep field order). */
+export const canonical = o => JSON.stringify(o, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(x => [x, v[x]])) : v));
+
 /** What has to be written so the cloud matches `next`: { sets: [[key, data]], deletes: [key] }. */
 export function diffDocs(current, next) {
   const sets = [], deletes = [];
-  for (const [key, data] of next) if (!current.has(key) || JSON.stringify(current.get(key)) !== JSON.stringify(data)) sets.push([key, data]);
+  for (const [key, data] of next) if (!current.has(key) || canonical(current.get(key)) !== canonical(data)) sets.push([key, data]);
   for (const key of current.keys()) if (!next.has(key)) deletes.push(key);
   return { sets, deletes };
 }

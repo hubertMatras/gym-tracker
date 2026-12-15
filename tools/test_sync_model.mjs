@@ -65,6 +65,13 @@ test('diff writes only what changed and deletes what was removed', () => {
   assert.deepEqual(diffDocs(before, stateToDocs(sample())), { sets: [], deletes: [] });
 });
 
+test('field order does not count as a change (Firestore returns fields sorted)', () => {
+  const docs = stateToDocs(sample());
+  const reordered = new Map([...docs].map(([k, v]) => [k, JSON.parse(JSON.stringify(v, (key, val) => (val && typeof val === 'object' && !Array.isArray(val) ? Object.fromEntries(Object.entries(val).reverse()) : val)))]));
+  assert.notEqual(JSON.stringify(reordered.get('workouts/w1')), JSON.stringify(docs.get('workouts/w1')));
+  assert.deepEqual(diffDocs(reordered, docs), { sets: [], deletes: [] });
+});
+
 test('migration merge never touches documents the cloud already has', () => {
   const cloud = new Map([['workouts/w1', { id: 'w1', name: 'Cloud version' }], ['settings/main', { rest: 60 }]]);
   const merged = missingDocs(cloud, stateToDocs(sample()));
