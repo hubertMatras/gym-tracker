@@ -1,5 +1,6 @@
 /* IronLog: personal gym tracker. Entry point: loads every screen, wires up page-wide events and draws the app.
-   All data is stored on this device (see core/store.js). Use Settings > Export backup regularly.
+   Data is saved to the signed-in user's Firebase account and cached on the device for offline use
+   (see core/store.js and features/account.js).
 
    Folder guide:
      config.js        constants (exercise types, muscles, body fields, defaults)
@@ -7,14 +8,15 @@
      ui/              reusable building blocks: sheets, charts, photos, icons
      features/        one file per screen; each registers its views, actions and fields (see core/registry.js) */
 
-import { S, save } from './core/store.js';
-import { actions, fields } from './core/registry.js';
+import { S, save, onRemoteChange } from './core/store.js';
+import { actions, fields, onSheetClose } from './core/registry.js';
 import { render, route } from './core/router.js';
 import { $ } from './ui/dom.js';
 import { closeSheet } from './ui/sheets.js';
 import { keepAwake, updateElapsed } from './features/active-workout.js';
 import { tickRest } from './features/rest-timer.js';
 import { restoreFromFile } from './features/backup.js';
+import { startAccount } from './features/account.js';
 
 // Screens: importing a file registers it with the router
 import './features/home.js';
@@ -68,6 +70,15 @@ setInterval(() => {
   tickRest();
 }, 500);
 
+/* ---------- changes from other devices ---------- */
+// Redraw, but not while the user is typing or has a sheet open (that would lose what they're doing)
+let redrawWaiting = false;
+const userIsBusy = () => $('#sheet').classList.contains('open') || !!document.activeElement?.closest('#app input, #app textarea, #app select');
+const redrawIfWaiting = () => setTimeout(() => { if (redrawWaiting && !userIsBusy()) { redrawWaiting = false; render(); } }, 0);
+onRemoteChange(() => { if (userIsBusy()) redrawWaiting = true; else render(); });
+document.addEventListener('focusout', redrawIfWaiting);
+onSheetClose(redrawIfWaiting);
+
 /* ---------- storage and offline ---------- */
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { /* not granted */ });
 
@@ -84,4 +95,4 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => { /* offline */ });
 }
 
-render();
+startAccount(); // sign-in screen, or straight into the app if already signed in on this device

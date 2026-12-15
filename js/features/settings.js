@@ -1,13 +1,14 @@
 /* Settings (#/settings): rest timer, weekly goal, data summary, backups and delete all data. */
 
 import { APP_VERSION, REST_OPTIONS, DEFAULT_WEEKLY_GOAL } from '../config.js';
-import { S, save, defaultState, replaceState, storedSize } from '../core/store.js';
+import { S, save, defaultState, replaceState, storedSize, account } from '../core/store.js';
 import { views, actions, fields } from '../core/registry.js';
 import { go } from '../core/router.js';
-import { plural, fmtN, fmtDate, clock } from '../core/utils.js';
+import { plural, fmtN, fmtDate, clock, esc } from '../core/utils.js';
 import { workoutStats } from '../core/workouts.js';
 import { $, toast } from '../ui/dom.js';
 import { ask, askText } from '../ui/sheets.js';
+import { syncLabel } from './account.js';
 
 /** Ask the browser not to auto-delete our data, and say whether it agreed. */
 async function showPersistence() {
@@ -30,11 +31,17 @@ views.settings = () => {
       <select data-field="rest">${REST_OPTIONS.map(s => `<option value="${s}" ${+S.settings.rest === s ? 'selected' : ''}>${s ? clock(s * 1000) + ' min' : 'Off'}</option>`).join('')}</select></label>
       <label style="margin:0">Weekly goal (workouts per week)
       <select data-field="weeklyGoal">${[1, 2, 3, 4, 5, 6, 7].map(n => `<option value="${n}" ${goal === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
+    <h2>Account</h2>
+    <div class="card small">
+      <div>Signed in as <b>${esc(account().email)}</b></div>
+      <div class="muted mt" id="syncLine">${syncLabel()}</div>
+    </div>
+    <button class="btn block" data-act="signOut">Sign out</button>
     <h2>Your data</h2>
     <div class="card small">
       <div>${plural(S.workouts.length, 'workout')} · ${plural(sets, 'set')} · ${plural(S.routines.length, 'routine')} · ${plural(S.exercises.length, 'exercise')} · ${entries} body ${entries === 1 ? 'entry' : 'entries'}</div>
-      <div class="muted mt">Stored on this device only (${fmtN(storedSize() / 1024)} KB). Last backup: <b>${S.settings.lastBackup ? fmtDate(S.settings.lastBackup) : 'never'}</b>.
-      Export a backup at least monthly and keep it in iCloud Drive or Google Drive. Clearing browser data or deleting the home-screen app wipes everything.</div>
+      <div class="muted mt">Saved in your account and cached on this device for offline use (${fmtN(storedSize() / 1024)} KB). Last backup: <b>${S.settings.lastBackup ? fmtDate(S.settings.lastBackup) : 'never'}</b>.
+      An exported backup is still worth keeping now and then in iCloud Drive or Google Drive.</div>
       <div class="muted mt" id="persist"></div>
     </div>
     <button class="btn primary block" data-act="exportJson">Export backup (JSON)</button>
@@ -51,7 +58,7 @@ views.settings = () => {
 Object.assign(actions, {
   /** Two steps on purpose: confirm, then type DELETE. Built-in exercises come back; everything else is gone. */
   reset: async () => {
-    if (!(await ask('Delete all data?', 'All workouts, routines, body measurements and custom exercises on this device will be deleted.', 'Continue', true))) return;
+    if (!(await ask('Delete all data?', `All workouts, routines, body measurements and custom exercises in your account (${account().email}) will be deleted, on every device you use.`, 'Continue', true))) return;
     if ((await askText('Are you sure?', 'This cannot be undone. Type DELETE to confirm.', '', 'Delete everything', true)) !== 'DELETE') return toast('Nothing was deleted');
     replaceState(defaultState());
     go('#/workout');
