@@ -69,3 +69,28 @@
   background: var(--text); color: var(--bg); padding: 11px 18px; border-radius: 14px; font-weight: 700; font-size: 14px;
   opacity: 0; pointer-events: none; transition: opacity .2s, transform .25s var(--ease); max-width: 90vw; box-shadow: var(--shadow); }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ============ Sign-in gate (features/account.js) ============ */
+body.gate { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+body.gate #top, body.gate #tabs, body.gate #rest { display: none; }
+.gate-wrap { max-width: 420px; margin: 0 auto; padding: 40px 4px 24px; }
+.gate-logo { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 26px; }
+.gate-logo img { width: 72px; height: 72px; border-radius: 18px; box-shadow: var(--shadow); }
+.gate-logo b { font-size: 28px; font-weight: 800; letter-spacing: -.02em; }
+.gate-card { padding: 20px; }
+.gate-card .btn + .small { margin: 6px 2px 14px; }
+.gate-msg { border-radius: var(--r-sm); padding: 10px 12px; font-size: 14px; margin-bottom: 14px; }
+.gate-msg.err { background: rgba(255,92,92,.1); color: #ff8a8a; border: 1px solid rgba(255,92,92,.25); }
+.gate-msg.ok { background: var(--ok-bg); color: var(--ok); border: 1px solid rgba(47,210,122,.25); }
+.gate-loading { text-align: center; padding-top: 30px; }
+.center { text-align: center; }
+.spinner { display: inline-block; width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--line2); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+button[disabled] { opacity: .6; pointer-events: none; }
+
+/* ============ Offline bar ============ */
+#net { position: fixed; z-index: 30; left: 0; right: 0; bottom: var(--bottom); padding: 7px 14px; text-align: center;
+  font-size: 13px; font-weight: 600; background: var(--warn-bg); color: var(--warn); border-top: 1px solid rgba(255,181,71,.3);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+#net[hidden] { display: none; }
+body.gate #net { bottom: env(safe-area-inset-bottom); }

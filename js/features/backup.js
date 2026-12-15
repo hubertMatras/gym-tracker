@@ -1,7 +1,7 @@
 /* Backups and exports: JSON backup and restore, sets as CSV, body measurements as CSV. */
 
 import { APP_VERSION } from '../config.js';
-import { S, upgrade, replaceState, save } from '../core/store.js';
+import { S, upgrade, replaceState, save, account } from '../core/store.js';
 import { actions } from '../core/registry.js';
 import { render, go } from '../core/router.js';
 import { num, plural, round1, fmtTime, e1rm, fileStamp, toCsv } from '../core/utils.js';
@@ -45,7 +45,7 @@ export function restoreFromFile(event) {
     try {
       const d = JSON.parse(String(reader.result));
       if (!d || !Array.isArray(d.workouts) || !Array.isArray(d.exercises)) throw new Error('This file is not an IronLog backup.');
-      const msg = `It has ${plural(d.workouts.length, 'workout')} and ${plural((d.routines || []).length, 'routine')}. It replaces ALL data currently in the app. This cannot be undone.`;
+      const msg = `It has ${plural(d.workouts.length, 'workout')} and ${plural((d.routines || []).length, 'routine')}. It replaces ALL data in your account (${account().email}) on every device you use. This cannot be undone, so export a backup first if unsure.`;
       if (!(await ask('Restore this backup?', msg, 'Replace my data', true))) { input.value = ''; return; }
       replaceState(upgrade(d));
       toast('Backup restored');

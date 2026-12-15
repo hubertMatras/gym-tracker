@@ -1,6 +1,6 @@
 /* Hash routing (#/screen/id/extra) and drawing the current screen, header and tab bar. */
 
-import { S } from './store.js';
+import { S, account } from './store.js';
 import { views, actions, runRenderHooks } from './registry.js';
 import { esc, clock } from './utils.js';
 import { $ } from '../ui/dom.js';
@@ -24,6 +24,7 @@ export const go = hash => { if (location.hash === hash) render(); else location.
 let backHash = null, lastHash = null;
 
 export function render() {
+  if (!account()) return; // the sign-in screen (features/account.js) is showing
   const [name, id, extra] = route();
   const v = (views[name] || views.workout)(id, extra);
   backHash = v.back || null;
