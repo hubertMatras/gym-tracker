@@ -6,7 +6,7 @@
      routines/{id}          one routine, plus `order` (its position in the list)
      bodyLogs/{id}          one body measurement entry
      customExercises/{id}   a custom exercise, or an edited built-in one (builtIn: true)
-     settings/main          { rest, weeklyGoal, lastBackup, height, goal }
+     settings/main          { rest, weeklyGoal, lastBackup, height, goal, shareToCrew?, lastSeenActivity? }
      settings/active        the workout being logged right now (absent when none)
 
    Documents are passed around as a Map of 'collection/id' -> plain data. */
@@ -37,8 +37,8 @@ export function stateToDocs(S) {
     const seed = SEED.get(e.id);
     if (seed && EXERCISE_FIELDS.some(k => e[k] !== seed[k])) put('customExercises', e.id, { id: e.id, ...pick(e, EXERCISE_FIELDS), builtIn: true });
   });
-  const { rest, weeklyGoal, lastBackup } = S.settings;
-  put('settings', 'main', { rest, weeklyGoal, lastBackup, height: S.body.height, goal: S.body.goal });
+  const { rest, weeklyGoal, lastBackup, shareToCrew, lastSeenActivity } = S.settings;
+  put('settings', 'main', { rest, weeklyGoal, lastBackup, shareToCrew, lastSeenActivity, height: S.body.height, goal: S.body.goal });
   if (S.active) put('settings', 'active', S.active);
   return docs;
 }
@@ -53,7 +53,7 @@ export function docsToState(docs) {
     ...saved.filter(e => !e.builtIn).sort((a, b) => a.id.localeCompare(b.id)),
   ];
   const settings = { rest: main.rest ?? DEFAULT_REST_SECONDS, lastBackup: main.lastBackup ?? null };
-  if (main.weeklyGoal != null) settings.weeklyGoal = main.weeklyGoal;
+  for (const k of ['weeklyGoal', 'shareToCrew', 'lastSeenActivity']) if (main[k] != null) settings[k] = clean(main[k]);
   return {
     version: 1,
     exercises,

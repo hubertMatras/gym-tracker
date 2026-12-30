@@ -80,6 +80,15 @@ export async function fetchAllFromServer(userId) {
   return all;
 }
 
+/** Delete every document the user has, waiting for the server to confirm (account deletion). */
+export async function deleteAll(userId) {
+  for (const part of chunks([...(await fetchAllFromServer(userId)).keys()])) {
+    const batch = writeBatch(db);
+    part.forEach(key => batch.delete(docRef(userId, key)));
+    await batch.commit();
+  }
+}
+
 /** Stop listening and forget this user's data in memory. */
 export function stop() {
   unsubscribers.forEach(fn => fn());
