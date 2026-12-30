@@ -11,6 +11,8 @@ import { $, toast } from '../ui/dom.js';
 import { ICON } from '../ui/icons.js';
 import { closeSheet, ask, info, menu } from '../ui/sheets.js';
 import { thumb } from '../ui/media.js';
+import { updatePost } from '../core/crew.js';
+import { shareSwitch, shareIfWanted } from './crew-share.js';
 import { startRest, unlockAudio } from './rest-timer.js';
 
 /** Begin logging. Asks first if another workout is already open. */
@@ -123,17 +125,19 @@ async function finish() {
     return finish();
   }
   const msg = undone ? `${plural(undone, 'set')} not ticked will be removed.` : `${plural(done, 'set')} done. Nice work.`;
-  if (!(await ask(a.editing ? 'Save changes?' : 'Finish workout?', msg, a.editing ? 'Save' : 'Finish'))) return;
+  if (!(await ask(a.editing ? 'Save changes?' : 'Finish workout?', msg, a.editing ? 'Save' : 'Finish', false, a.editing ? '' : shareSwitch()))) return;
   // Only ticked sets are kept, stored as numbers
   const w = {
     id: a.id, name: a.name.trim() || 'Workout', start: a.start, end: a.editing ? a.end : Date.now(), notes: a.notes || '',
     exercises: a.exercises
       .map(x => ({ exerciseId: x.exerciseId, notes: x.notes || '', sets: doneSets(x).map(s => ({ kg: num(s.kg), reps: num(s.reps), type: s.type, done: true })) }))
       .filter(x => x.sets.length),
+    ...(a.crewPost ? { crewPost: a.crewPost } : {}), // still shared after an edit
   };
   const k = S.workouts.findIndex(o => o.id === w.id);
   if (k >= 0) S.workouts[k] = w; else S.workouts.push(w);
   S.active = null; releaseWake(); save(true);
+  if (a.editing) updatePost(w); else shareIfWanted(w);
   go(`#/w/${w.id}${a.editing ? '' : '/new'}`);
 }
 

@@ -1,0 +1,65 @@
+/* Crew: feed, posts, comments, leaderboard, members, and the badge on its tab. */
+
+/* ============ Tab badge (and six tabs on narrow phones) ============ */
+#tabs a { position: relative; min-width: 0; }
+#tabs a svg { max-width: 100%; }
+.tab-badge { position: absolute; top: -1px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+  background: var(--danger); color: #fff; font-size: 11px; font-style: normal; font-weight: 800; line-height: 18px; text-align: center; }
+
+/* ============ People ============ */
+.person { width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 14px; }
+.person.sm { width: 30px; height: 30px; font-size: 11px; }
+.person.lg { width: 72px; height: 72px; font-size: 26px; margin: 0 auto 16px; }
+.colours { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; margin: 8px 0 18px; }
+.colours button { aspect-ratio: 1; border-radius: 50%; border: 3px solid transparent; cursor: pointer; padding: 0; background-clip: padding-box; }
+.colours button.on { border-color: var(--text); }
+
+/* ============ Feed / Leaderboard / Members switch ============ */
+.segments { display: flex; gap: 4px; padding: 4px; margin-bottom: 14px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
+.segments a { flex: 1; padding: 9px 4px; border-radius: 10px; text-align: center; font-size: 14px; font-weight: 650; color: var(--muted); }
+.segments a.on { background: var(--card3); color: var(--text); }
+
+/* ============ Posts ============ */
+.post-title { display: block; color: var(--text); font-size: 18px; font-weight: 750; letter-spacing: -.01em; margin-top: 12px; overflow-wrap: anywhere; }
+.post .pr { white-space: normal; }
+.post-prs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.post-top { margin-top: 10px; font-size: 14px; color: var(--text2); }
+.post-top div { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.post-top div:last-child { border-bottom: 0; }
+.post-top span { overflow-wrap: anywhere; min-width: 0; }
+.post-top b { white-space: nowrap; color: var(--text); }
+.post-foot { display: flex; gap: 6px; margin: 10px -8px -8px; }
+.react { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 12px; background: none; color: var(--muted); font: inherit; font-size: 14px; font-weight: 650; cursor: pointer; }
+.react:active { background: var(--card2); }
+.react.on { color: #ff6b81; }
+.react.on svg { fill: currentColor; }
+.new-tag { background: var(--danger); color: #fff; font-size: 11.5px; font-weight: 800; border-radius: 999px; padding: 3px 8px; }
+
+/* ============ Comments ============ */
+.comment { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.comment:last-child { border-bottom: 0; }
+.comment p { margin: 2px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.comment button { align-self: flex-start; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; padding: 8px; cursor: pointer; }
+.comment-form { display: flex; gap: 8px; align-items: flex-end; margin-top: 12px; }
+.comment-form textarea { min-height: 48px; height: 48px; resize: none; }
+
+/* ============ Leaderboard and invite code ============ */
+.board { width: 100%; border-collapse: collapse; font-size: 15px; }
+.board th { font-size: 12px; font-weight: 650; color: var(--muted); text-align: right; padding: 0 0 8px 8px; }
+.board th:first-child, .board td:first-child { text-align: left; padding-left: 0; }
+.board td { padding: 10px 0 10px 8px; border-top: 1px solid var(--line); text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.board td:first-child { white-space: normal; overflow-wrap: anywhere; }
+.code { font-size: 32px; font-weight: 800; letter-spacing: .18em; text-align: center; margin: 6px 0 14px; font-variant-numeric: tabular-nums; user-select: all; -webkit-user-select: all; }
+
+/* ============ Share switch ============ */
+.switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 6px; padding: 12px 14px; border-radius: 14px; background: var(--card2); color: var(--text); font-size: 15px; cursor: pointer; }
+.switch input { appearance: none; -webkit-appearance: none; width: 48px; height: 28px; flex: none; margin: 0; padding: 0; border: 0; border-radius: 14px; background: var(--faint); position: relative; cursor: pointer; transition: background .2s; }
+.switch input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .2s var(--ease); }
+.switch input:checked { background: var(--ok); }
+.switch input:checked::after { transform: translateX(20px); }
+.switch input:focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
+
+/* ============ Test-data badge (never on the live site) ============ */
+#backend { position: fixed; z-index: 70; top: env(safe-area-inset-top); left: 50%; transform: translateX(-50%); pointer-events: none;
+  background: var(--warn); color: #221500; font-size: 9px; line-height: 13px; font-weight: 800; letter-spacing: .08em; padding: 0 8px; border-radius: 0 0 6px 6px; }
+#backend[hidden] { display: none; }

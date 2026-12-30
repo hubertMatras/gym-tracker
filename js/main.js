@@ -17,6 +17,7 @@ import { keepAwake, updateElapsed } from './features/active-workout.js';
 import { tickRest } from './features/rest-timer.js';
 import { restoreFromFile } from './features/backup.js';
 import { startAccount } from './features/account.js';
+import { setCrewRedraw } from './features/crew.js';
 
 // Screens: importing a file registers it with the router
 import './features/home.js';
@@ -75,7 +76,9 @@ setInterval(() => {
 let redrawWaiting = false;
 const userIsBusy = () => $('#sheet').classList.contains('open') || !!document.activeElement?.closest('#app input, #app textarea, #app select');
 const redrawIfWaiting = () => setTimeout(() => { if (redrawWaiting && !userIsBusy()) { redrawWaiting = false; render(); } }, 0);
-onRemoteChange(() => { if (userIsBusy()) redrawWaiting = true; else render(); });
+const redrawWhenFree = () => { if (userIsBusy()) redrawWaiting = true; else render(); };
+onRemoteChange(redrawWhenFree);
+setCrewRedraw(redrawWhenFree);
 document.addEventListener('focusout', redrawIfWaiting);
 onSheetClose(redrawIfWaiting);
 

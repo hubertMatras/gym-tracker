@@ -1,7 +1,7 @@
 /* Hash routing (#/screen/id/extra) and drawing the current screen, header and tab bar. */
 
 import { S, account } from './store.js';
-import { views, actions, runRenderHooks } from './registry.js';
+import { views, actions, tabBadges, runRenderHooks } from './registry.js';
 import { esc, clock } from './utils.js';
 import { $ } from '../ui/dom.js';
 import { ICON } from '../ui/icons.js';
@@ -9,8 +9,8 @@ import { ICON } from '../ui/icons.js';
 const HOME = '#/workout';
 
 /** Which bottom tab is highlighted for each route. */
-const TAB_OF = { workout: 'workout', routine: 'workout', active: 'workout', history: 'history', w: 'history', progress: 'progress', exercises: 'exercises', ex: 'exercises', settings: 'settings', body: 'body', bm: 'body' };
-const TABS = [['workout', 'Workout'], ['history', 'History'], ['progress', 'Progress'], ['body', 'Body'], ['exercises', 'Exercises']];
+const TAB_OF = { workout: 'workout', routine: 'workout', active: 'workout', history: 'history', w: 'history', progress: 'progress', exercises: 'exercises', ex: 'exercises', settings: 'settings', body: 'body', bm: 'body', crew: 'crew' };
+const TABS = [['workout', 'Workout'], ['history', 'History'], ['progress', 'Progress'], ['body', 'Body'], ['exercises', 'Exercises'], ['crew', 'Crew']];
 
 /** Current route as [name, id, extra], e.g. "#/w/abc/new" -> ['w', 'abc', 'new']. */
 export function route() {
@@ -53,8 +53,14 @@ function activeBanner(name) {
 }
 
 function renderTabs(current) {
-  $('#tabs').innerHTML = TABS.map(([k, label]) => `<a href="#/${k}" class="${current === k ? 'on' : ''}">${ICON[k]}<span>${label}</span></a>`).join('');
+  $('#tabs').innerHTML = TABS.map(([k, label]) => `<a href="#/${k}" class="${current === k ? 'on' : ''}">${ICON[k]}<span>${label}</span>${tabBadge(k)}</a>`).join('');
 }
+function tabBadge(k) {
+  const n = tabBadges[k] ? tabBadges[k]() : 0;
+  return n ? `<i class="tab-badge" aria-label="${n} new">${n > 99 ? '99+' : n}</i>` : '';
+}
+/** Redraw only the tab bar, e.g. when a badge changes. */
+export const updateTabs = () => { if (account()) renderTabs(TAB_OF[route()[0]] || 'workout'); };
 
 Object.assign(actions, {
   back: () => go(backHash || HOME),

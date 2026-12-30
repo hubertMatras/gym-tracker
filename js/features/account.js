@@ -5,12 +5,13 @@
    the screens below instead of the app. */
 
 import { APP_VERSION } from '../config.js';
-import { openAccount, closeAccount, account, hasUnsyncedChanges, onSyncStatus, syncStatus } from '../core/store.js';
+import { openAccount, closeAccount, deleteAccountData, account, hasUnsyncedChanges, onSyncStatus, syncStatus } from '../core/store.js';
 import { actions } from '../core/registry.js';
 import { render } from '../core/router.js';
 import { esc, plural } from '../core/utils.js';
 import { $, toast } from '../ui/dom.js';
-import { ask } from '../ui/sheets.js';
+import { startCrew, stopCrew, crewHasUnsent, deleteCrewData, crew } from '../core/crew.js';
+import { ask, askText, info } from '../ui/sheets.js';
 
 let auth = null;   // js/core/auth.js once the Firebase SDK has loaded
 let mode = 'signin', notice = '', error = '', busy = false;
@@ -38,6 +39,9 @@ export async function startAccount() {
     return showGate(`<div class="card"><b>Can't connect</b><p class="muted small">IronLog needs an internet connection the first time it opens on this device (and after an update). After that it works offline.</p>
       <button class="btn primary block" data-act="gateRetry">Try again</button></div>`);
   }
+  const badge = $('#backend');
+  badge.hidden = !auth.BACKEND_LABEL;
+  badge.textContent = auth.BACKEND_LABEL;
   auth.watchUser(user => { if (user) enterApp(user); else if (!openingUid) showSignIn(); });
 }
 
@@ -50,6 +54,7 @@ async function enterApp(user) {
     if (outcome === 'cancel') { openingUid = null; mode = 'signin'; notice = 'Signed out. Nothing was changed.'; await auth.signOutUser(); return; }
     document.body.classList.remove('gate');
     render();
+    startCrew().catch(err => console.error('Crew could not start', err)); // the rest of the app doesn't depend on it
     if (outcome === 'upload' || outcome === 'merge') toast('Your data is now in your account');
     if (outcome === 'offline') toast("No connection: this phone's older data will move to your account next time you're online");
   } catch (err) {
@@ -151,15 +156,42 @@ let choose = null;
 
 /* ---------- signing out ---------- */
 async function signOutNow() {
-  if (hasUnsyncedChanges() && !(await ask('Sign out?', "Some changes haven't reached your account yet (no connection). If you sign out now they will be lost. Connect to the internet first to keep them.", 'Sign out anyway', true))) return;
-  if (account() && !hasUnsyncedChanges() && !(await ask('Sign out?', 'Your data stays in your account. Sign in again to see it.', 'Sign out'))) return;
+  const unsent = hasUnsyncedChanges() || await crewHasUnsent();
+  if (unsent && !(await ask('Sign out?', "Some changes haven't reached your account yet (no connection). If you sign out now they will be lost. Connect to the internet first to keep them.", 'Sign out anyway', true))) return;
+  if (account() && !unsent && !(await ask('Sign out?', 'Your data stays in your account. Sign in again to see it.', 'Sign out'))) return;
   showLoading('Signing out…');
+  stopCrew();
   try { await auth.signOutUser(); } catch (err) { console.error(err); }
   try { await closeAccount(); } catch (err) { console.error(err); } // removes this account's copy from the device
   location.replace(location.pathname); // fresh start, back to the sign-in screen
 }
 
+/* ---------- deleting the account ---------- */
+async function deleteAccountNow() {
+  if (!navigator.onLine) return info('No connection', 'Connect to the internet to delete your account.');
+  const others = crew.group && crew.group.owner === account().uid && crew.group.members.length > 1;
+  const msg = `Deletes ${account().email} and everything in it on every device: workouts, routines, body measurements, custom exercises, and your crew profile, posts and comments.${others ? ` ${crew.group.name} passes to another member.` : ''} This cannot be undone, so export a backup first if you want to keep your data.`;
+  if (!(await ask('Delete your account?', msg, 'Continue', true))) return;
+  const password = await askText('Confirm with your password', 'Your account is deleted as soon as you tap the button.', '', 'Delete my account', true, 'password');
+  if (password === null) return;
+  if (!password) return toast('Nothing was deleted');
+  try { await auth.confirmPassword(password); } catch (err) { return info('Nothing was deleted', auth.friendlyError(err)); }
+  showLoading('Deleting your account… keep the app open');
+  try {
+    await deleteCrewData();
+    const clearDevice = await deleteAccountData();
+    await auth.deleteLogin();
+    await clearDevice().catch(err => console.error(err));
+  } catch (err) {
+    console.error(err);
+    return showGate(`<div class="card"><b>Your account was only partly deleted</b><p class="muted small">Some of your data may already be gone. Open the app again and choose Settings > Delete account to finish.</p>
+      <p class="muted small">${esc(err.message || String(err))}</p><button class="btn primary block" data-act="gateRetry">Open the app</button></div>`);
+  }
+  location.replace(location.pathname);
+}
+
 Object.assign(actions, {
+  deleteAccount: deleteAccountNow,
   authMode: el => { mode = el.dataset.mode; notice = ''; error = ''; lastEmail = $('#authEmail') ? $('#authEmail').value : lastEmail; showSignIn(); },
   migrate: el => { if (choose) choose(el.dataset.choice); },
   gateRetry: () => location.reload(),

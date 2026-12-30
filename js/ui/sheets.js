@@ -25,22 +25,22 @@ export function closeSheet() {
   if (pendingAnswer) { const answer = pendingAnswer; pendingAnswer = null; answer(null); }
 }
 
-/** Yes/no question. Resolves true or false. danger = red confirm button. */
-export function ask(title, msg, okLabel = 'OK', danger = false) {
+/** Yes/no question. Resolves true or false. danger = red confirm button. extra = more HTML above the buttons. */
+export function ask(title, msg, okLabel = 'OK', danger = false, extra = '') {
   closeSheet();
   return new Promise(resolve => {
-    openSheet(`<h3>${esc(title)}</h3>${msg ? `<p class="muted" style="margin:-4px 0 18px">${esc(msg)}</p>` : ''}
+    openSheet(`<h3>${esc(title)}</h3>${msg ? `<p class="muted" style="margin:-4px 0 18px">${esc(msg)}</p>` : ''}${extra}
       <div class="btns"><button class="btn" data-act="askNo">Cancel</button><button class="btn ${danger ? 'danger-solid' : 'primary'}" data-act="askYes">${esc(okLabel)}</button></div>`);
     pendingAnswer = v => resolve(v === true || (typeof v === 'string' && v));
   });
 }
 
-/** Question with a text box. Resolves the trimmed text, or null if cancelled. */
-export function askText(title, msg, value = '', okLabel = 'OK', danger = false) {
+/** Question with a text box. Resolves the trimmed text (a password exactly as typed), or null if cancelled. */
+export function askText(title, msg, value = '', okLabel = 'OK', danger = false, type = 'text') {
   closeSheet();
   return new Promise(resolve => {
     openSheet(`<h3>${esc(title)}</h3>${msg ? `<p class="muted" style="margin:-4px 0 12px">${esc(msg)}</p>` : ''}
-      <input id="ask-in" value="${esc(value)}" autocomplete="off">
+      <input id="ask-in" type="${type}" value="${esc(value)}" autocomplete="${type === 'password' ? 'current-password' : 'off'}">
       <div class="btns"><button class="btn" data-act="askNo">Cancel</button><button class="btn ${danger ? 'danger-solid' : 'primary'}" data-act="askYes" data-text="1">${esc(okLabel)}</button></div>`);
     pendingAnswer = v => resolve(typeof v === 'string' ? v : null);
     setTimeout(() => { const i = $('#ask-in'); if (i) { i.focus(); i.select(); } }, 50);
@@ -63,7 +63,7 @@ export function menu(title, items) {
 Object.assign(actions, {
   closeSheet,
   askYes: el => {
-    const answer = pendingAnswer, value = el.dataset.text ? $('#ask-in').value.trim() : true;
+    const answer = pendingAnswer, box = $('#ask-in'), value = el.dataset.text ? (box.type === 'password' ? box.value : box.value.trim()) : true;
     pendingAnswer = null;
     closeSheet();
     if (answer) answer(value);
