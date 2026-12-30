@@ -10,6 +10,8 @@ import { MINI } from '../ui/icons.js';
 import { ask, askText } from '../ui/sheets.js';
 import { thumb, thumbStrip } from '../ui/media.js';
 import { startWorkout } from './active-workout.js';
+import { deletePost } from '../core/crew.js';
+import { shareCard } from './crew-share.js';
 
 const monthOf = ts => new Date(ts).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 const findWorkout = id => S.workouts.find(w => w.id === id);
@@ -72,6 +74,7 @@ views.w = (id, extra) => {
     ${prs.length ? `<div class="card" style="border-color:rgba(255,181,71,.3);background:var(--warn-bg)"><b style="color:var(--warn)">🏆 Personal records</b>${prs.map(p => `<div class="small mt">${esc(getEx(p.exerciseId).name)}: ${p.label} <b>${fmtN(p.value)} ${p.unit}</b></div>`).join('')}</div>` : ''}
     ${w.notes ? `<div class="card small">${esc(w.notes).replace(/\n/g, '<br>')}</div>` : ''}
     ${w.exercises.map(exerciseSummary).join('')}
+    ${shareCard(w)}
     <div class="btns">
       <button class="btn" data-act="editW" data-id="${w.id}">Edit</button>
       <button class="btn" data-act="repeatW" data-id="${w.id}">Repeat</button>
@@ -103,6 +106,8 @@ Object.assign(actions, {
   },
   delW: async el => {
     if (!(await ask('Delete workout?', 'It will be removed from your history and charts. This cannot be undone.', 'Delete', true))) return;
+    const w = findWorkout(el.dataset.id);
+    if (w) deletePost(w);
     S.workouts = S.workouts.filter(w => w.id !== el.dataset.id);
     save(true); go('#/history');
   },

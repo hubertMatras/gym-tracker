@@ -13,6 +13,7 @@ A Hevy-style workout tracker that runs in your phone's browser and installs to t
 - **Progress**: workouts per week, weekly volume, a 12-month training calendar, week streak, sets per muscle group.
 - **Per-exercise charts and records**: estimated 1RM, heaviest weight, session volume, best set volume (or reps / hold time / distance for bodyweight, timed and cardio exercises).
 - **Body**: height, goal weight, BMI, and a log of body weight, body fat % and 13 tape measurements (neck, shoulders, chest, waist, hips, left/right arms, forearms, thighs, calves). Each one gets its own chart and history; body weight also shows on the Progress tab.
+- **Crew**: a private group for you and your mates. Share a summary of each workout, like and comment, and compare the week on a leaderboard (see [Crew](#crew)).
 - **Backup**: export everything as JSON (restore later) or CSV (open in Excel or Google Sheets), for both workouts and body measurements.
 
 ## Where your data lives
@@ -20,7 +21,7 @@ A Hevy-style workout tracker that runs in your phone's browser and installs to t
 In your account, in Google Firebase (Cloud Firestore, London region `europe-west2`), with a copy cached on each device so the app works with no signal. Nothing goes into this GitHub repo.
 
 - Sign in once per device. Deleting the home-screen app or clearing browser data only removes the cached copy: sign in again and everything comes back.
-- Each person (you and anyone you give the link to) creates their own account and only sees their own data. This is enforced by the database rules in `firestore.rules`, not by the app.
+- Each person (you and anyone you give the link to) creates their own account and only sees their own data, plus what members of the same crew choose to share. This is enforced by the database rules in `firestore.rules`, not by the app.
 - Changes made offline are kept on the device and upload when the connection returns. An amber bar shows when you are offline. Don't sign out while it says changes are waiting.
 - The workout in progress is synced too (at most every 5 seconds while typing), so you can carry on from another device.
 - Exporting a backup (Settings > Export backup) now and then is still a good idea.
@@ -40,13 +41,33 @@ users/{uid}/workouts/{id}          one finished workout
 users/{uid}/routines/{id}          one routine (+ order: its position in the list)
 users/{uid}/bodyLogs/{id}          one body measurement entry
 users/{uid}/customExercises/{id}   a custom exercise, or an edited built-in (builtIn: true)
-users/{uid}/settings/main          rest timer, weekly goal, last backup, height, goal weight
+users/{uid}/settings/main          rest timer, weekly goal, last backup, height, goal weight, crew sharing choice, activity seen
 users/{uid}/settings/active        the workout in progress (absent when none)
+
+profiles/{uid}                     display name and avatar colour
+invites/{code}                     { groupId }: a code can be looked up but never listed
+groups/{gid}                       name, owner, members (up to 20), code, joinProof
+groups/{gid}/posts/{workoutId}     summary of a shared workout, likes, commentCount, lastCommentId
+  .../comments/{id}                author, text (up to 500 characters)
 ```
 
 Built-in exercises are not stored; they come from `data/exercises.js`. The mapping is in `js/core/sync-model.js`.
 
 Free-plan limits (Spark): 20,000 writes and 50,000 reads a day across all users. A finished workout is one write; logging a workout costs about one write per 5 seconds of typing. A handful of users stays far below the limits.
+
+## Crew
+
+- **Join**: open the Crew tab, choose a name and colour, then enter a 6-character code or start a crew. One crew per person.
+- **Share**: the finish sheet has a "Share to crew" switch (on at first, then as you last left it). A post has the title, duration, volume, sets, up to 5 records and up to 5 exercises with their best set. Notes, body weight and measurements are never shared. Workout titles and custom exercise names are.
+- Editing or deleting the workout updates or deletes its post. "Stop sharing" on the workout's page removes only the post.
+- **Badge**: new likes and comments on your latest 30 posts. It works by remembering the counts you last saw, because likes have no date.
+- **Leaderboard**: Monday to Sunday, from shared workouts only. Streaks go back 12 weeks at most, to limit database reads.
+- **Removing someone** also changes the invite code. **An owner who leaves** picks a new owner. The last one out closes the crew.
+- **Settings > Delete account** deletes your posts, comments, profile, private data and login. If this phone still has a copy from before accounts (`ironlog.v1.pre-cloud`), that stays on the phone. Other people's comments on your posts go with the post, except on posts in a crew you had already left: those can no longer be found, and nobody can see them.
+
+`joinProof` is `"<uid>:<code>"`, written when joining. It is one string on purpose: rules see the whole document after a write, so a separate code field would let the next person in on the previous person's code.
+
+Code: `js/core/crew-model.js` (what is shared, badge and leaderboard maths), `js/core/crew.js` (Firestore), `js/features/crew.js` (screens), `js/features/crew-share.js` (sharing a workout).
 
 ## Firebase setup
 
@@ -69,17 +90,21 @@ Add any new domain (e.g. a custom domain or Netlify) before using it, or sign-in
 
 Optional hardening: the web API key in `firebase-config.js` is public by design (every web app sends it to the browser; the rules protect the data). To stop it being used from other websites, in **Google Cloud console > APIs & Services > Credentials**, open the "Browser key (auto created by Firebase)", set **Application restrictions > Websites** to `http://localhost/*`, `http://localhost:*/*` and `https://hubertmatras.github.io/*`, and save.
 
-### Deploying the database rules
+### Deploying the database rules and indexes
 
-`firestore.rules` lets each signed-in user read and write only their own `users/{uid}/...` data. Either:
+`firestore.rules` lets each signed-in user read and write only their own `users/{uid}/...` data, and lets crew members see their own crew. `firestore.indexes.json` has the indexes Crew needs. Deploy both **before** the app version that uses them:
 
-- **Console**: Firestore Database > **Rules**, paste the contents of `firestore.rules`, **Publish**.
-- **Firebase CLI** (uses `firebase.json`):
-  ```bash
-  npm install -g firebase-tools
-  firebase login
-  firebase deploy --only firestore:rules --project ironlog-b186f
-  ```
+```bash
+npx firebase-tools@16.0.1 login
+```
+```bash
+npx firebase-tools@16.0.1 deploy --only firestore:rules,firestore:indexes --project ironlog-b186f --dry-run
+```
+```bash
+npx firebase-tools@16.0.1 deploy --only firestore:rules,firestore:indexes --project ironlog-b186f
+```
+
+The dry run has Google check the rules without publishing them. If the CLI offers to delete indexes that are not in the file, answer no. Indexes take a few minutes to build (Firestore Database > **Indexes** shows when they are ready).
 
 Keep the file and the console in step: if you change the rules in the console, copy them back into `firestore.rules`.
 
@@ -109,7 +134,7 @@ Open it from the home-screen icon from then on. The first time, it needs an inte
 
 ## Changing the app
 
-Plain HTML, CSS and JavaScript (ES modules). No build step, no dependencies.
+Plain HTML, CSS and JavaScript (ES modules). No build step, and the app has no dependencies. `package.json` is only for the test tools.
 
 ```
 index.html              page shell, loads the CSS and js/main.js
@@ -122,6 +147,7 @@ css/
   base.css              design tokens, buttons, cards, forms, lists
   shell.css             header, tab bar, bottom sheets, rest timer, toast
   screens.css           styles for individual screens
+  crew.css              Crew tab
 data/
   exercises.js          starter exercise library (edit to match your gym)
   exercise-info.js      exercise photos and steps (generated, see below)
@@ -134,6 +160,8 @@ js/
     sync-model.js       how S maps to Firestore documents (pure functions)
     cloud.js            Firestore listeners and writes (used only by store.js)
     firebase.js         loads the pinned Firebase SDK, offline cache
+    crew.js             Crew: Firestore reads and writes
+    crew-model.js       Crew: what is shared, badge and leaderboard maths
     auth.js             sign in / up / out, reset password, error messages
     workouts.js         workout maths: volume, records, streaks
     router.js           #/routes and drawing the current screen
@@ -148,11 +176,16 @@ js/
     home.js, routines.js, active-workout.js, rest-timer.js, history.js,
     progress.js, body.js, exercises.js, exercise-picker.js,
     exercise-list-ui.js, list-editing.js, settings.js, backup.js,
-    account.js          sign-in screen, migration prompt, sign out, offline bar
+    account.js          sign-in screen, migration prompt, sign out, delete account, offline bar
+    crew.js, crew-share.js
 tools/
   check.py              quick health check (run before committing)
   test_sync_model.mjs   tests for the Firestore mapping (node tools/test_sync_model.mjs [backup.json])
   test_store.mjs        tests for saving, syncing and migration against a fake Firestore
+  test_crew_model.mjs   tests for sharing, badge and leaderboard maths
+  test_rules.mjs        tests for firestore.rules (our own evaluator, see TESTING.md)
+  test_browser.mjs      drives the app in WebKit and Chromium
+  local/                the local test server: fake accounts and data, never the real project
   build_exercise_media.py   downloads photos and steps for the library
 ```
 
@@ -174,18 +207,22 @@ To add a screen: create a file in `js/features/`, import it in `js/main.js`, and
 
 ### Before pushing
 
-1. `python3 tools/check.py` (checks the offline file list, imports and SDK version).
-2. `node tools/test_sync_model.mjs` and `node tools/test_store.mjs` (Node 22.15 or newer).
-3. Test locally (below).
-4. Bump `CACHE` in `sw.js` (e.g. `ironlog-v11`) so phones fetch the new version. Phones switch to it the next time the app is opened.
+1. `npm test` (health check, unit, rules and browser tests; Node 22.15 or newer).
+2. Test locally (below).
+3. If `firestore.rules` or `firestore.indexes.json` changed, deploy them first.
+4. Bump `CACHE` in `sw.js` (e.g. `ironlog-v12`) so phones fetch the new version. Phones switch to it the next time the app is opened.
 
 ### Testing locally
 
 ```bash
-python3 -m http.server 8000
+npm run dev
 ```
 
-Open http://localhost:8000. `localhost` is an authorised domain, so sign-in works against the real Firebase project; use a test account if you don't want to touch your real data. ES modules and the service worker need `http://`, so opening `index.html` as a file does not work.
+Open http://localhost:8000 and sign in with one of the test accounts it prints. Accounts and data are made up and held in memory: nothing reaches the real Firebase project, and restarting resets everything. A "LOCAL TEST DATA" badge shows at the top. Manual checklist: [TESTING.md](TESTING.md).
+
+On `localhost` and `127.0.0.1` the app never uses the real project, whatever serves it. With a plain web server it looks for the Firebase emulators instead ("EMULATOR" badge), which need Java and are not set up here. **Any other address, including your Mac's network IP, uses the real project.**
+
+ES modules and the service worker need `http://`, so opening `index.html` as a file does not work.
 
 To test the migration: in the browser console on the sign-in screen, load an exported backup into the old storage key, then sign in:
 

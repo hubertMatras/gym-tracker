@@ -10,10 +10,11 @@
      version: 1,
      exercises: [{ id, name, muscle, equipment, type, custom }],
      routines:  [{ id, name, exercises: [{ exerciseId, sets }] }],
-     workouts:  [{ id, name, start, end, notes, exercises: [{ exerciseId, notes, sets: [{ kg, reps, type, done }] }] }],
+     workouts:  [{ id, name, start, end, notes, exercises: [{ exerciseId, notes, sets: [{ kg, reps, type, done }] }],
+                  crewPost? (id of the crew it was shared with) }],
      body:      { height, goal, entries: [{ id, date: 'YYYY-MM-DD', notes, weight?, waist?, ... }] },
      active:    the workout being logged or edited (same shape as a workout, plus restEnd/restTotal/editing), or null
-     settings:  { rest, weeklyGoal, lastBackup }
+     settings:  { rest, weeklyGoal, lastBackup, shareToCrew?, lastSeenActivity? { postId: [likes, comments] } }
    }
 
    Before cloud sync, S was saved in localStorage under STORAGE_KEY. That copy is now only read once, to move
@@ -176,6 +177,18 @@ export async function closeAccount() {
   base = new Map();
   await c.clearDeviceCache();
   S = defaultState();
+}
+
+/** Account deletion: stop syncing and delete everything under users/{uid}. Needs a connection. Resolves to a
+    function that clears this device's cached copy; call it once the login is deleted, then reload the page. */
+export async function deleteAccountData() {
+  clearTimeout(saveTimer); clearTimeout(activeTimer);
+  saveTimer = activeTimer = null;
+  const c = cloud, { uid } = user;
+  cloud = null; // from here on save() does nothing, so nothing is written back
+  c.stop();
+  await c.deleteAll(uid);
+  return async () => { localStorage.removeItem(migratedKey(uid)); await c.clearDeviceCache(); };
 }
 
 /* ---------- one-time migration of this device's old local data ---------- */

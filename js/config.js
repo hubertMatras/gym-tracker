@@ -1,6 +1,6 @@
 /* App-wide constants. Change values here, not in the screens that use them. */
 
-export const APP_VERSION = '1.1.0';
+export const APP_VERSION = '1.2.0';
 
 /* localStorage key for all saved data. Never change it: existing data on phones is stored under this name. */
 export const STORAGE_KEY = 'ironlog.v1';

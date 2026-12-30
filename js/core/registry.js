@@ -16,6 +16,9 @@ export const actions = {};
 /** data-field value -> input handler (element). Handlers save state themselves. */
 export const fields = {};
 
+/** Tab name -> function returning a number to show on that tab (0 = nothing) */
+export const tabBadges = {};
+
 const renderHooks = [];
 export const onRender = fn => { renderHooks.push(fn); };
 export const runRenderHooks = () => renderHooks.forEach(fn => fn());

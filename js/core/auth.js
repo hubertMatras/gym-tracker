@@ -5,7 +5,9 @@
      2. Export GoogleAuthProvider and signInWithPopup from firebase.js.
      3. Add a 'google' case to signIn() below and a button on the sign-in screen (features/account.js). */
 
-import { auth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, signOut } from './firebase.js';
+import { auth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, EmailAuthProvider, reauthenticateWithCredential, deleteUser, BACKEND_LABEL } from './firebase.js';
+
+export { BACKEND_LABEL };
 
 /** Run fn(user) now and whenever the signed-in user changes (null = signed out). Firebase remembers the
     sign-in on this device, so it also works offline after the first sign-in. */
@@ -26,6 +28,12 @@ export const signUp = (email, password) => createUserWithEmailAndPassword(auth, 
 export const resetPassword = email => sendPasswordResetEmail(auth, email.trim());
 
 export const signOutUser = () => signOut(auth);
+
+/** Check the password again. Firebase requires a recent sign-in before an account can be deleted. */
+export const confirmPassword = password => reauthenticateWithCredential(auth.currentUser, EmailAuthProvider.credential(auth.currentUser.email, password));
+
+/** Delete the login itself. Delete the account's data first: afterwards the rules no longer allow it. */
+export const deleteLogin = () => deleteUser(auth.currentUser);
 
 /** Firebase error -> message for the user. */
 const MESSAGES = {

@@ -9,6 +9,7 @@ import { workoutStats } from '../core/workouts.js';
 import { $, toast } from '../ui/dom.js';
 import { ask, askText } from '../ui/sheets.js';
 import { syncLabel } from './account.js';
+import { crew, deleteMyPosts } from '../core/crew.js';
 
 /** Ask the browser not to auto-delete our data, and say whether it agreed. */
 async function showPersistence() {
@@ -36,6 +37,7 @@ views.settings = () => {
       <div>Signed in as <b>${esc(account().email)}</b></div>
       <div class="muted mt" id="syncLine">${syncLabel()}</div>
     </div>
+    ${crew.profile ? '<a class="btn block" style="margin-bottom:12px" href="#/crew/profile">Edit crew profile</a>' : ''}
     <button class="btn block" data-act="signOut">Sign out</button>
     <h2>Your data</h2>
     <div class="card small">
@@ -50,6 +52,7 @@ views.settings = () => {
     <button class="btn block mt" data-act="exportBodyCsv">Export body measurements (CSV)</button>
     <h2>Danger zone</h2>
     <button class="btn danger block" data-act="reset">Delete all data</button>
+    <button class="btn danger block mt" data-act="deleteAccount">Delete account</button>
     <p class="small muted" style="text-align:center;margin-top:24px">IronLog v${APP_VERSION}</p>`,
     after: showPersistence,
   };
@@ -58,8 +61,9 @@ views.settings = () => {
 Object.assign(actions, {
   /** Two steps on purpose: confirm, then type DELETE. Built-in exercises come back; everything else is gone. */
   reset: async () => {
-    if (!(await ask('Delete all data?', `All workouts, routines, body measurements and custom exercises in your account (${account().email}) will be deleted, on every device you use.`, 'Continue', true))) return;
+    if (!(await ask('Delete all data?', `All workouts, routines, body measurements and custom exercises in your account (${account().email}) will be deleted, on every device you use.${crew.group ? ' So will the posts you shared with your crew.' : ''}`, 'Continue', true))) return;
     if ((await askText('Are you sure?', 'This cannot be undone. Type DELETE to confirm.', '', 'Delete everything', true)) !== 'DELETE') return toast('Nothing was deleted');
+    if (crew.group || S.workouts.some(w => w.crewPost)) deleteMyPosts().catch(err => { console.error(err); toast('Some crew posts could not be deleted'); });
     replaceState(defaultState());
     go('#/workout');
   },

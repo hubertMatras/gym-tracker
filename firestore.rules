@@ -2,8 +2,173 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+    // ---------- private data: only its owner ----------
     match /users/{uid}/{document=**} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // ---------- Crew (shared) ----------
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function before() { return resource.data; }
+    function after() { return request.resource.data; }
+    function changed() { return after().diff(before()).affectedKeys(); }
+    function str(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    function groupPath(gid) { return /databases/$(database)/documents/groups/$(gid); }
+    function isMember(gid) { return signedIn() && me() in get(groupPath(gid)).data.members; }
+    // What list b has that list a does not, as a set
+    function added(a, b) { return b.toSet().difference(a.toSet()); }
+
+    // Fetch one profile by id; listing everybody's is not allowed
+    match /profiles/{uid} {
+      allow get: if signedIn();
+      allow create, update: if signedIn() && me() == uid
+        && after().keys().hasOnly(['displayName', 'avatarColour'])
+        && str(after().displayName, 1, 30)
+        && after().avatarColour in ['blue', 'green', 'orange', 'red', 'purple', 'teal', 'pink', 'yellow'];
+      allow delete: if signedIn() && me() == uid;
+    }
+
+    // Invite code -> group. A code can be looked up, never listed.
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn() && code.matches('^[A-HJ-NP-Z2-9]{6}$')
+        && after().keys().hasOnly(['groupId']) && after().groupId is string
+        && getAfter(groupPath(after().groupId)).data.owner == me()
+        && getAfter(groupPath(after().groupId)).data.code == code;
+      allow delete: if signedIn() && get(groupPath(before().groupId)).data.owner == me();
+    }
+
+    match /groups/{gid} {
+      allow read: if signedIn() && me() in resource.data.members;
+      allow create: if signedIn()
+        && after().keys().hasOnly(['name', 'owner', 'members', 'code', 'createdAt'])
+        && after().owner == me() && after().members == [me()]
+        && str(after().name, 1, 40) && str(after().code, 6, 6)
+        && after().createdAt == request.time;
+      allow update: if signedIn() && (joins(gid) || leaves() || ownerManages());
+
+      // joinProof is "<my uid>:<invite code>" in ONE string, on purpose: rules see the whole document after
+      // the write, so a code left behind by the previous member must not count as mine.
+      function joins(gid) {
+        return changed().hasOnly(['members', 'joinProof'])
+          && added(before().members, after().members) == [me()].toSet()
+          && added(after().members, before().members).size() == 0
+          && after().members.size() == before().members.size() + 1
+          && after().members.size() <= 20
+          && 'joinProof' in after() && after().joinProof is string
+          && after().joinProof.matches('^[^:]+:[A-HJ-NP-Z2-9]{6}$')
+          && after().joinProof.split(':')[0] == me()
+          && get(/databases/$(database)/documents/invites/$(after().joinProof.split(':')[1])).data.groupId == gid;
+      }
+      // An owner hands over to a remaining member, unless they are the last one out. An empty group is kept
+      // (nobody can read it) so its id can't be reused to read old posts.
+      function leaves() {
+        return changed().hasOnly(['members', 'owner'])
+          && added(after().members, before().members) == [me()].toSet()
+          && added(before().members, after().members).size() == 0
+          && (before().owner == me()
+            ? (after().members.size() == 0 || after().owner in after().members)
+            : after().owner == before().owner);
+      }
+      // The owner renames, changes the code or removes members. Never adds anyone.
+      function ownerManages() {
+        return before().owner == me() && me() in after().members
+          && changed().hasOnly(['members', 'code', 'name'])
+          && added(before().members, after().members).size() == 0
+          && str(after().name, 1, 40) && str(after().code, 6, 6);
+      }
+
+      match /posts/{postId} {
+        allow read: if isMember(gid);
+        allow create: if signedIn() && after().authorUid == me()
+          && after().likes is list && after().likes.size() == 0 && after().commentCount == 0
+          && !('lastCommentId' in after()) && after().createdAt == request.time
+          && validSummary() && isMember(gid);
+        allow update: if signedIn() && (editsOwn() || likesAsSelf() || countsComment());
+        allow delete: if signedIn() && before().authorUid == me();
+
+        function commentPath(id) {
+          return /databases/$(database)/documents/groups/$(gid)/posts/$(postId)/comments/$(id);
+        }
+        // Rules have no loops, so list entries are checked one by one. At most 5 of each, because Firestore
+        // also stops after 1,000 expressions per request.
+        function prOk(p) {
+          return p.keys().hasOnly(['exercise', 'value', 'type']) && p.value is number
+            && p.exercise is string && p.exercise.size() <= 80 && p.type is string && p.type.size() <= 30;
+        }
+        function topOk(t) {
+          return t.keys().hasOnly(['exercise', 'best'])
+            && t.exercise is string && t.exercise.size() <= 80 && t.best is string && t.best.size() <= 60;
+        }
+        function prsOk(l) {
+          return l is list && l.size() <= 5
+            && (l.size() < 1 || prOk(l[0])) && (l.size() < 2 || prOk(l[1])) && (l.size() < 3 || prOk(l[2]))
+            && (l.size() < 4 || prOk(l[3])) && (l.size() < 5 || prOk(l[4]));
+        }
+        function topsOk(l) {
+          return l is list && l.size() <= 5
+            && (l.size() < 1 || topOk(l[0])) && (l.size() < 2 || topOk(l[1])) && (l.size() < 3 || topOk(l[2]))
+            && (l.size() < 4 || topOk(l[3])) && (l.size() < 5 || topOk(l[4]));
+        }
+        function validSummary() {
+          return after().keys().hasOnly(['authorUid', 'displayName', 'workoutTitle', 'durationMin', 'totalVolumeKg',
+              'totalSets', 'prs', 'topExercises', 'workoutAt', 'createdAt', 'likes', 'commentCount', 'lastCommentId'])
+            && str(after().displayName, 1, 30) && str(after().workoutTitle, 1, 80)
+            && after().durationMin is number && after().durationMin >= 0
+            && after().totalVolumeKg is number && after().totalVolumeKg >= 0
+            && after().totalSets is int && after().totalSets >= 0
+            && after().workoutAt is timestamp
+            && prsOk(after().prs) && topsOk(after().topExercises);
+        }
+        function editsOwn() {
+          return before().authorUid == me()
+            && changed().hasOnly(['displayName', 'workoutTitle', 'durationMin', 'totalVolumeKg', 'totalSets',
+                                  'prs', 'topExercises', 'workoutAt'])
+            && validSummary() && isMember(gid);
+        }
+        function likesAsSelf() {
+          return changed().hasOnly(['likes']) && after().likes is list
+            && after().likes.size() == after().likes.toSet().size()
+            && added(before().likes, after().likes).union(added(after().likes, before().likes)) == [me()].toSet()
+            && isMember(gid);
+        }
+        // commentCount moves by one, and only together with the comment named in lastCommentId
+        function countsComment() {
+          return changed().hasOnly(['commentCount', 'lastCommentId'])
+            && 'lastCommentId' in after() && after().lastCommentId is string
+            && (after().commentCount == before().commentCount + 1
+              ? (isMember(gid) && !exists(commentPath(after().lastCommentId)) && existsAfter(commentPath(after().lastCommentId)))
+              : (after().commentCount == before().commentCount - 1
+                && exists(commentPath(after().lastCommentId)) && !existsAfter(commentPath(after().lastCommentId))));
+        }
+
+        match /comments/{cid} {
+          function postPath() { return /databases/$(database)/documents/groups/$(gid)/posts/$(postId); }
+          function countMoved(n) {
+            return getAfter(postPath()).data.commentCount == get(postPath()).data.commentCount + n
+              && getAfter(postPath()).data.lastCommentId == cid;
+          }
+          allow read: if isMember(gid);
+          allow create: if signedIn() && after().authorUid == me()
+            && after().keys().hasOnly(['authorUid', 'displayName', 'text', 'createdAt'])
+            && str(after().displayName, 1, 30) && str(after().text, 1, 500)
+            && after().createdAt == request.time
+            && isMember(gid) && countMoved(1);
+          // Its author (keeping the count right, or cleaning up after the post is gone)
+          allow delete: if signedIn() && before().authorUid == me() && (!existsAfter(postPath()) || countMoved(-1));
+          // The author of the post
+          allow delete: if signedIn() && get(postPath()).data.authorUid == me();
+        }
+      }
+    }
+
+    // Lets people find their own posts and comments across groups, for account deletion
+    match /{path=**}/posts/{id} {
+      allow list: if signedIn() && resource.data.authorUid == me();
+    }
+    match /{path=**}/comments/{id} {
+      allow list: if signedIn() && resource.data.authorUid == me();
     }
   }
 }
