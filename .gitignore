@@ -2,3 +2,8 @@
 *.log
 ironlog-backup-*.json
 ironlog-sets-*.csv
+
+# Development only
+node_modules/
+.tools/
+test-results/

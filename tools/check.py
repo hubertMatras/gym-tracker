@@ -3,6 +3,7 @@
 1. Every app file (css/, data/, js/) is in the service worker's offline list, and the list has no stale entries.
 2. Every relative import in js/ points to a file that exists.
 3. The Firebase SDK version is the same everywhere it is pinned (js/core/firebase.js and sw.js).
+4. The local test stand-in (tools/local/firebase.js) has everything js/core/firebase.js exports.
 """
 import os, re, sys
 
@@ -35,6 +36,15 @@ for f in ('js/core/firebase.js', 'sw.js'):
         versions.setdefault(v, set()).add(f)
 if len(versions) != 1:
     problems.append(f'Firebase SDK version differs between files: {versions}')
+
+def exported(path):
+    src = open(os.path.join(ROOT, path)).read()
+    names = set(re.findall(r'^export (?:const|function|async function) (\w+)', src, re.M))
+    for block in re.findall(r'^export \{(.*?)\}', src, re.S | re.M):
+        names |= set(re.findall(r'\w+', block))
+    return names
+for name in sorted(exported('js/core/firebase.js') - exported('tools/local/firebase.js')):
+    problems.append(f'tools/local/firebase.js does not export {name}')
 
 print('\n'.join(problems) if problems else 'All good.')
 sys.exit(1 if problems else 0)

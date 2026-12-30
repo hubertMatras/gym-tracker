@@ -1,0 +1,17 @@
+{
+  "name": "ironlog",
+  "private": true,
+  "type": "module",
+  "description": "Development tools only: the app itself has no build step and no dependencies.",
+  "scripts": {
+    "dev": "node tools/local/server.mjs",
+    "test": "npm run test:unit && npm run test:rules && npm run test:browser",
+    "test:unit": "python3 tools/check.py && node tools/test_sync_model.mjs && node tools/test_store.mjs && node tools/test_crew_model.mjs",
+    "test:rules": "node tools/test_rules.mjs",
+    "test:browser": "PLAYWRIGHT_BROWSERS_PATH=.tools/browsers node tools/test_browser.mjs",
+    "setup:browser": "PLAYWRIGHT_BROWSERS_PATH=.tools/browsers playwright install webkit chromium-headless-shell"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1"
+  }
+}
