@@ -1,17 +1,17 @@
 // Offline support. Serves the app from cache, refreshes the cache in the background.
 // Bump CACHE when you change files so phones pick up the new version.
-const CACHE = 'ironlog-v10';
+const CACHE = 'ironlog-v11';
 
 // Every file the app needs offline. Run `python3 tools/check.py` after adding or renaming a file.
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'firebase-config.js',
-  'css/base.css', 'css/shell.css', 'css/screens.css',
+  'css/base.css', 'css/shell.css', 'css/screens.css', 'css/crew.css',
   'data/exercises.js', 'data/exercise-info.js',
   'js/main.js', 'js/config.js',
-  'js/core/auth.js', 'js/core/cloud.js', 'js/core/firebase.js', 'js/core/registry.js', 'js/core/router.js', 'js/core/store.js',
+  'js/core/auth.js', 'js/core/cloud.js', 'js/core/crew.js', 'js/core/crew-model.js', 'js/core/firebase.js', 'js/core/registry.js', 'js/core/router.js', 'js/core/store.js',
   'js/core/sync-model.js', 'js/core/utils.js', 'js/core/workouts.js',
   'js/ui/charts.js', 'js/ui/dom.js', 'js/ui/icons.js', 'js/ui/media.js', 'js/ui/sheets.js',
-  'js/features/account.js', 'js/features/active-workout.js', 'js/features/backup.js', 'js/features/body.js', 'js/features/exercise-list-ui.js',
+  'js/features/account.js', 'js/features/active-workout.js', 'js/features/backup.js', 'js/features/body.js', 'js/features/crew.js', 'js/features/crew-share.js', 'js/features/exercise-list-ui.js',
   'js/features/exercise-picker.js', 'js/features/exercises.js', 'js/features/history.js', 'js/features/home.js',
   'js/features/list-editing.js', 'js/features/progress.js', 'js/features/rest-timer.js', 'js/features/routines.js',
   'js/features/settings.js',
